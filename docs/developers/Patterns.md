@@ -206,6 +206,16 @@ The array of topologies still expresses alternatives of a whole topology; use
 subgraph queries, transitive paths, and inspecting data absent from the ASG
 are not supported.
 
+A topology has a fixed size, so it can't say "at least four calls". When a
+pattern depends on how many times something occurs, match one occurrence in the
+topology and override `candidateIdentification` to merge the matches. The Long
+Conditional Statements anti-pattern does this: its topology matches a class, one
+of its methods, and a single `CALLS` edge made inside a conditional.
+`LongConditionalAntiPattern` then merges every match for the same method into
+one candidate, and `candidateVerification` counts the distinct methods called
+from inside its conditionals. Without the merge, a method would be reported once
+per conditional call.
+
 ## Adding a New Pattern
 
 Adding a pattern requires a data definition, a concrete entity, and registration

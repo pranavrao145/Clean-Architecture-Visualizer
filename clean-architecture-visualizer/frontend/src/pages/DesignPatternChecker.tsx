@@ -25,6 +25,7 @@ import {
   buildPatternDiagram,
   HIGHLIGHT_COLORS,
   type HighlightTone,
+  instanceColor,
 } from '../lib/pattern-diagram';
 
 const LEGEND_TONES: HighlightTone[] = ['selected', 'unselected', 'antiPattern'];
@@ -175,9 +176,7 @@ const DesignPatternChecker = () => {
                   }
                   sx={{
                     color: 'text.primary',
-                    bgcolor: isSelected
-                      ? HIGHLIGHT_COLORS.selected
-                      : HIGHLIGHT_COLORS.unselected,
+                    bgcolor: instanceColor(instance, isSelected),
                   }}
                 />
               );
