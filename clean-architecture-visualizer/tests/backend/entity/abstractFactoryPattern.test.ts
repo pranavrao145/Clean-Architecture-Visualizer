@@ -20,49 +20,71 @@ const abstractFactoryDefinition: PatternDefinition = {
   candidateTopologies: [],
 };
 
-function graph(concreteAMethodAReturn = 'P.ProductA'): CodebaseASG {
+interface GraphOptions {
+  factoryAMethodAReturn?: string;
+  publicProducts?: boolean;
+  crossFamilyConstruction?: boolean;
+}
+
+function graph(options: GraphOptions = {}): CodebaseASG {
+  const {
+    factoryAMethodAReturn = 'ui.ProductA',
+    publicProducts = false,
+    crossFamilyConstruction = false,
+  } = options;
+  const productModifiers: ('PUBLIC' | 'FINAL')[] = publicProducts
+    ? ['PUBLIC', 'FINAL']
+    : ['FINAL'];
+  const oneProductATarget = crossFamilyConstruction
+    ? 'ui.two.TwoProductA.TwoProductA()'
+    : 'ui.one.OneProductA.OneProductA()';
   const nodes: CodebaseASGNode[] = [
-    { type: 'INTERFACE', fqn: 'F.AbstractFactory', name: 'AbstractFactory', packageName: 'F', modifiers: ['PUBLIC'] },
-    { type: 'METHOD', fqn: 'F.AbstractFactory.createA()', name: 'createA', parameterFqns: [], returnTypeFqn: 'P.ProductA', modifiers: ['PUBLIC', 'ABSTRACT'] },
-    { type: 'METHOD', fqn: 'F.AbstractFactory.createB()', name: 'createB', parameterFqns: [], returnTypeFqn: 'P.ProductB', modifiers: ['PUBLIC', 'ABSTRACT'] },
-    { type: 'CLASS', fqn: 'F.FactoryA', name: 'FactoryA', packageName: 'F', modifiers: ['PUBLIC'] },
-    { type: 'CLASS', fqn: 'F.FactoryB', name: 'FactoryB', packageName: 'F', modifiers: ['PUBLIC'] },
-    { type: 'INTERFACE', fqn: 'P.ProductA', name: 'ProductA', packageName: 'P', modifiers: ['PUBLIC'] },
-    { type: 'INTERFACE', fqn: 'P.ProductB', name: 'ProductB', packageName: 'P', modifiers: ['PUBLIC'] },
-    { type: 'CLASS', fqn: 'P.ProductA1', name: 'ProductA1', packageName: 'P', modifiers: ['PUBLIC'] },
-    { type: 'CLASS', fqn: 'P.ProductA2', name: 'ProductA2', packageName: 'P', modifiers: ['PUBLIC'] },
-    { type: 'CLASS', fqn: 'P.ProductB1', name: 'ProductB1', packageName: 'P', modifiers: ['PUBLIC'] },
-    { type: 'CLASS', fqn: 'P.ProductB2', name: 'ProductB2', packageName: 'P', modifiers: ['PUBLIC'] },
-    { type: 'CLASS', fqn: 'C.Client', name: 'Client', packageName: 'C', modifiers: ['PUBLIC'] },
-    { type: 'FIELD', fqn: 'C.Client.factory', name: 'factory', typeFqn: 'F.AbstractFactory', modifiers: ['PRIVATE'] },
-    { type: 'METHOD', fqn: 'C.Client.run()', name: 'run', parameterFqns: [], returnTypeFqn: 'void', modifiers: ['PUBLIC'] },
-    { type: 'METHOD', fqn: 'F.FactoryA.createA()', name: 'createA', parameterFqns: [], returnTypeFqn: concreteAMethodAReturn, modifiers: ['PUBLIC'] },
-    { type: 'METHOD', fqn: 'F.FactoryA.createB()', name: 'createB', parameterFqns: [], returnTypeFqn: 'P.ProductB', modifiers: ['PUBLIC'] },
-    { type: 'METHOD', fqn: 'F.FactoryB.createA()', name: 'createA', parameterFqns: [], returnTypeFqn: 'P.ProductA', modifiers: ['PUBLIC'] },
-    { type: 'METHOD', fqn: 'F.FactoryB.createB()', name: 'createB', parameterFqns: [], returnTypeFqn: 'P.ProductB', modifiers: ['PUBLIC'] },
+    { type: 'INTERFACE', fqn: 'ui.Factory', name: 'Factory', packageName: 'ui', modifiers: ['PUBLIC'] },
+    { type: 'METHOD', fqn: 'ui.Factory.makeA()', name: 'makeA', parameterFqns: [], returnTypeFqn: 'ui.ProductA', modifiers: [] },
+    { type: 'METHOD', fqn: 'ui.Factory.makeB()', name: 'makeB', parameterFqns: [], returnTypeFqn: 'ui.ProductB', modifiers: [] },
+    { type: 'CLASS', fqn: 'ui.one.FamilyOneFactory', name: 'FamilyOneFactory', packageName: 'ui.one', modifiers: ['PUBLIC', 'FINAL'] },
+    { type: 'CLASS', fqn: 'ui.two.FamilyTwoFactory', name: 'FamilyTwoFactory', packageName: 'ui.two', modifiers: ['PUBLIC', 'FINAL'] },
+    { type: 'INTERFACE', fqn: 'ui.ProductA', name: 'ProductA', packageName: 'ui', modifiers: ['PUBLIC'] },
+    { type: 'INTERFACE', fqn: 'ui.ProductB', name: 'ProductB', packageName: 'ui', modifiers: ['PUBLIC'] },
+    { type: 'CLASS', fqn: 'ui.one.OneProductA', name: 'OneProductA', packageName: 'ui.one', modifiers: productModifiers },
+    { type: 'CLASS', fqn: 'ui.one.OneProductB', name: 'OneProductB', packageName: 'ui.one', modifiers: productModifiers },
+    { type: 'CLASS', fqn: 'ui.two.TwoProductA', name: 'TwoProductA', packageName: 'ui.two', modifiers: productModifiers },
+    { type: 'CLASS', fqn: 'ui.two.TwoProductB', name: 'TwoProductB', packageName: 'ui.two', modifiers: productModifiers },
+    { type: 'METHOD', fqn: 'ui.one.FamilyOneFactory.makeA()', name: 'makeA', parameterFqns: [], returnTypeFqn: factoryAMethodAReturn, modifiers: ['PUBLIC'] },
+    { type: 'METHOD', fqn: 'ui.one.FamilyOneFactory.makeB()', name: 'makeB', parameterFqns: [], returnTypeFqn: 'ui.ProductB', modifiers: ['PUBLIC'] },
+    { type: 'METHOD', fqn: 'ui.two.FamilyTwoFactory.makeA()', name: 'makeA', parameterFqns: [], returnTypeFqn: 'ui.ProductA', modifiers: ['PUBLIC'] },
+    { type: 'METHOD', fqn: 'ui.two.FamilyTwoFactory.makeB()', name: 'makeB', parameterFqns: [], returnTypeFqn: 'ui.ProductB', modifiers: ['PUBLIC'] },
+    { type: 'METHOD', fqn: 'ui.ProductA.render()', name: 'render', parameterFqns: [], returnTypeFqn: 'String', modifiers: [] },
+    { type: 'METHOD', fqn: 'ui.ProductB.mark()', name: 'mark', parameterFqns: [], returnTypeFqn: 'String', modifiers: [] },
+    { type: 'METHOD', fqn: 'ui.one.OneProductA.render()', name: 'render', parameterFqns: [], returnTypeFqn: 'String', modifiers: ['PUBLIC'] },
+    { type: 'METHOD', fqn: 'ui.one.OneProductB.mark()', name: 'mark', parameterFqns: [], returnTypeFqn: 'String', modifiers: ['PUBLIC'] },
+    { type: 'METHOD', fqn: 'ui.two.TwoProductA.render()', name: 'render', parameterFqns: [], returnTypeFqn: 'String', modifiers: ['PUBLIC'] },
+    { type: 'METHOD', fqn: 'ui.two.TwoProductB.mark()', name: 'mark', parameterFqns: [], returnTypeFqn: 'String', modifiers: ['PUBLIC'] },
   ];
 
   const edges: CodebaseASGEdge[] = [
-    { type: 'HAS_METHOD', ownerFqn: 'F.AbstractFactory', methodFqn: 'F.AbstractFactory.createA()' },
-    { type: 'HAS_METHOD', ownerFqn: 'F.AbstractFactory', methodFqn: 'F.AbstractFactory.createB()' },
-    { type: 'IMPLEMENTS', interfaceFqn: 'F.AbstractFactory', implementingClassFqn: 'F.FactoryA' },
-    { type: 'IMPLEMENTS', interfaceFqn: 'F.AbstractFactory', implementingClassFqn: 'F.FactoryB' },
-    { type: 'IMPLEMENTS', interfaceFqn: 'P.ProductA', implementingClassFqn: 'P.ProductA1' },
-    { type: 'IMPLEMENTS', interfaceFqn: 'P.ProductA', implementingClassFqn: 'P.ProductA2' },
-    { type: 'IMPLEMENTS', interfaceFqn: 'P.ProductB', implementingClassFqn: 'P.ProductB1' },
-    { type: 'IMPLEMENTS', interfaceFqn: 'P.ProductB', implementingClassFqn: 'P.ProductB2' },
-    { type: 'HAS_METHOD', ownerFqn: 'F.FactoryA', methodFqn: 'F.FactoryA.createA()' },
-    { type: 'HAS_METHOD', ownerFqn: 'F.FactoryA', methodFqn: 'F.FactoryA.createB()' },
-    { type: 'HAS_METHOD', ownerFqn: 'F.FactoryB', methodFqn: 'F.FactoryB.createA()' },
-    { type: 'HAS_METHOD', ownerFqn: 'F.FactoryB', methodFqn: 'F.FactoryB.createB()' },
-    { type: 'HAS_FIELD', ownerFqn: 'C.Client', fieldFqn: 'C.Client.factory' },
-    { type: 'HAS_METHOD', ownerFqn: 'C.Client', methodFqn: 'C.Client.run()' },
-    { type: 'CALLS', callingMethodFqn: 'C.Client.run()', calledMethodFqn: 'F.AbstractFactory.createA()', targetObjectFqn: 'C.Client.factory', insideLoop: false, insideConditional: false, isConstructorCall: false },
-    { type: 'CALLS', callingMethodFqn: 'C.Client.run()', calledMethodFqn: 'F.AbstractFactory.createB()', targetObjectFqn: 'C.Client.factory', insideLoop: false, insideConditional: false, isConstructorCall: false },
-    { type: 'CALLS', callingMethodFqn: 'F.FactoryA.createA()', calledMethodFqn: 'P.ProductA1.new()', targetObjectFqn: 'P.ProductA1', insideLoop: false, insideConditional: false, isConstructorCall: true },
-    { type: 'CALLS', callingMethodFqn: 'F.FactoryA.createB()', calledMethodFqn: 'P.ProductB1.new()', targetObjectFqn: 'P.ProductB1', insideLoop: false, insideConditional: false, isConstructorCall: true },
-    { type: 'CALLS', callingMethodFqn: 'F.FactoryB.createA()', calledMethodFqn: 'P.ProductA2.new()', targetObjectFqn: 'P.ProductA2', insideLoop: false, insideConditional: false, isConstructorCall: true },
-    { type: 'CALLS', callingMethodFqn: 'F.FactoryB.createB()', calledMethodFqn: 'P.ProductB2.new()', targetObjectFqn: 'P.ProductB2', insideLoop: false, insideConditional: false, isConstructorCall: true },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.Factory', methodFqn: 'ui.Factory.makeA()' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.Factory', methodFqn: 'ui.Factory.makeB()' },
+    { type: 'IMPLEMENTS', interfaceFqn: 'ui.Factory', implementingClassFqn: 'ui.one.FamilyOneFactory' },
+    { type: 'IMPLEMENTS', interfaceFqn: 'ui.Factory', implementingClassFqn: 'ui.two.FamilyTwoFactory' },
+    { type: 'IMPLEMENTS', interfaceFqn: 'ui.ProductA', implementingClassFqn: 'ui.one.OneProductA' },
+    { type: 'IMPLEMENTS', interfaceFqn: 'ui.ProductA', implementingClassFqn: 'ui.two.TwoProductA' },
+    { type: 'IMPLEMENTS', interfaceFqn: 'ui.ProductB', implementingClassFqn: 'ui.one.OneProductB' },
+    { type: 'IMPLEMENTS', interfaceFqn: 'ui.ProductB', implementingClassFqn: 'ui.two.TwoProductB' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.one.FamilyOneFactory', methodFqn: 'ui.one.FamilyOneFactory.makeA()' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.one.FamilyOneFactory', methodFqn: 'ui.one.FamilyOneFactory.makeB()' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.two.FamilyTwoFactory', methodFqn: 'ui.two.FamilyTwoFactory.makeA()' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.two.FamilyTwoFactory', methodFqn: 'ui.two.FamilyTwoFactory.makeB()' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.ProductA', methodFqn: 'ui.ProductA.render()' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.ProductB', methodFqn: 'ui.ProductB.mark()' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.one.OneProductA', methodFqn: 'ui.one.OneProductA.render()' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.one.OneProductB', methodFqn: 'ui.one.OneProductB.mark()' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.two.TwoProductA', methodFqn: 'ui.two.TwoProductA.render()' },
+    { type: 'HAS_METHOD', ownerFqn: 'ui.two.TwoProductB', methodFqn: 'ui.two.TwoProductB.mark()' },
+    { type: 'CALLS', callingMethodFqn: 'ui.one.FamilyOneFactory.makeA()', calledMethodFqn: oneProductATarget, targetObjectFqn: null, insideLoop: false, insideConditional: false, isConstructorCall: true },
+    { type: 'CALLS', callingMethodFqn: 'ui.one.FamilyOneFactory.makeB()', calledMethodFqn: 'ui.one.OneProductB.OneProductB()', targetObjectFqn: null, insideLoop: false, insideConditional: false, isConstructorCall: true },
+    { type: 'CALLS', callingMethodFqn: 'ui.two.FamilyTwoFactory.makeA()', calledMethodFqn: 'ui.two.TwoProductA.TwoProductA()', targetObjectFqn: null, insideLoop: false, insideConditional: false, isConstructorCall: true },
+    { type: 'CALLS', callingMethodFqn: 'ui.two.FamilyTwoFactory.makeB()', calledMethodFqn: 'ui.two.TwoProductB.TwoProductB()', targetObjectFqn: null, insideLoop: false, insideConditional: false, isConstructorCall: true },
   ];
   return new CodebaseASG(nodes, edges);
 }
@@ -81,7 +103,24 @@ describe('Abstract Factory identification and verification', () => {
     const [pattern] = await new PatternsAccess(new CommonPatternFactory()).buildPatterns([
       PatternId.AbstractFactory,
     ]);
-    const candidates = pattern.candidateIdentification(graph('P.WrongProduct'));
+    const candidates = pattern.candidateIdentification(graph({ factoryAMethodAReturn: 'P.WrongProduct' }));
+    expect(candidates).toHaveLength(0);
+  });
+
+  it('accepts family products regardless of their visibility modifiers', async () => {
+    const [pattern] = await new PatternsAccess(new CommonPatternFactory()).buildPatterns([
+      PatternId.AbstractFactory,
+    ]);
+    const candidates = pattern.candidateIdentification(graph({ publicProducts: true }));
+    expect(candidates.length).toBeGreaterThan(0);
+    expect(candidates.some((candidate) => pattern.candidateVerification(candidate))).toBe(true);
+  });
+
+  it('rejects a factory that constructs another family\'s product', async () => {
+    const [pattern] = await new PatternsAccess(new CommonPatternFactory()).buildPatterns([
+      PatternId.AbstractFactory,
+    ]);
+    const candidates = pattern.candidateIdentification(graph({ crossFamilyConstruction: true }));
     expect(candidates.length).toBeGreaterThan(0);
     expect(candidates.every((candidate) => !pattern.candidateVerification(candidate))).toBe(true);
   });
