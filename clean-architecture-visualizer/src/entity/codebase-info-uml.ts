@@ -105,7 +105,10 @@ export class CodebaseInfoUML {
     const memberFqns: string[] = [];
 
     for (const node of candidateAsg.getNodes()) {
-      (isClassLike(node) ? classFqns : memberFqns).push(node.fqn);
+      if (isClassLike(node)) classFqns.push(node.fqn);
+      // Other nodes (e.g. IF_STATEMENT) are not UML members, so not listed.
+      else if (node.type === 'FIELD' || node.type === 'METHOD')
+        memberFqns.push(node.fqn);
       this.addInstanceId(node.fqn, id);
     }
     for (const edge of candidateAsg.getEdges()) {
@@ -164,7 +167,10 @@ export class CodebaseInfoUML {
       const memberFqn =
         edge.type === 'HAS_FIELD' && edge.ownerFqn === owner.fqn
           ? edge.fieldFqn
-          : edge.type === 'HAS_METHOD' && edge.ownerFqn === owner.fqn
+          : // Inherited methods (e.g. all of JPanel's) aren't drawn as members.
+            edge.type === 'HAS_METHOD' &&
+              edge.ownerFqn === owner.fqn &&
+              !edge.isInherited
             ? edge.methodFqn
             : undefined;
       const member = memberFqn ? this.nodesByFqn.get(memberFqn) : undefined;
