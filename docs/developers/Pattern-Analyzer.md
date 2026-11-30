@@ -35,6 +35,7 @@ Paths are relative to `clean-architecture-visualizer/`.
 | Diagram box                     | Code                                                                                |
 | ------------------------------- | ----------------------------------------------------------------------------------- |
 | View (React front end)          | `frontend/src/pages/DesignPatternChecker.tsx`, `frontend/src/components/PatternAnalyzer/` |
+| API call from the View          | `frontend/src/actions/use-pattern-analyzer.ts` (hook), `frontend/src/api/designPatterns.api.ts` |
 | Pattern Analyzer ViewModel      | `frontend/src/lib/pattern-analyzer-view-model.ts`                                   |
 | Pattern Analyzer API            | `src/server/routes/designPatterns.ts` (`POST /api/design-patterns/analyze`)          |
 | Controller                      | `src/interface_adapter/pattern-analyzer/pattern-analyzer-controller.ts`             |
@@ -91,10 +92,10 @@ Presenter, Interactor, and Controller for each request. Only
    `CommonPatternFactory`) and `JavaParserCliAccess` (with
      `CommonCodebaseASGFactory`) once, and gives them to the server. It doesn't
      build any `Pattern` objects yet.
-2. **The user opens the page.** `DesignPatternChecker.tsx` calls
-
-   `POST /api/design-patterns/analyze` with the chosen pattern IDs, for
-     example `{ "patternIds": ["singleton"] }`.
+2. **The user opens the page.** `DesignPatternChecker.tsx` uses the
+   `usePatternAnalyzer` hook, which calls `analyzePatterns` in
+   `designPatterns.api.ts`. That sends `POST /api/design-patterns/analyze`
+   with the chosen pattern IDs, for example `{ "patternIds": ["singleton"] }`.
 3. **The route wires the use case.** It creates a Presenter, an Interactor, and
 
    a Controller, and calls the Controller.
