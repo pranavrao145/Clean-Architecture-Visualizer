@@ -16,7 +16,6 @@ import type {
 } from '../types/codebaseASGNodes.js';
 import type { CodebaseASG } from './CodebaseASG.js';
 import type { Pattern } from './Pattern.js';
-import { PatternId } from './PatternId.js';
 
 export type PatternMatch = {
   pattern: Pattern;
@@ -135,6 +134,7 @@ export class CodebaseInfoUML {
       patternType: pattern.data.metadata.patternType,
       description: pattern.data.metadata.description,
       learningInfo: pattern.data.metadata.learningInfo,
+      simplifiedView: pattern.data.metadata.simplifiedView,
       classFqns,
       memberFqns,
     };
@@ -287,9 +287,10 @@ export class CodebaseInfoUML {
   }
 
   /**
-   * The same diagram with each Abstract Factory instance collapsed into a
-   * single circle: the classes it covers disappear, arrows that crossed its
-   * boundary re-point to the circle, and arrows inside it are dropped.
+   * The same diagram with each pattern instance collapsed into a single
+   * circle, unless its pattern opted out with simplifiedView 'none': the
+   * classes it covers disappear, arrows that crossed its boundary re-point
+   * to the circle, and arrows inside it are dropped.
    */
   private buildSimplifiedDiagram(): {
     classes: UmlClass[];
@@ -299,7 +300,7 @@ export class CodebaseInfoUML {
     const circles: UmlClass[] = [];
 
     for (const instance of this.patternInstances) {
-      if (instance.patternId !== PatternId.AbstractFactory) continue;
+      if (instance.simplifiedView === 'none') continue;
 
       const circleFqn = `circle:${instance.id}`;
       circles.push({

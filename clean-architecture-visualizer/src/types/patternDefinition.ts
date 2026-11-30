@@ -46,6 +46,9 @@ export type PatternDefinition = {
     patternType: PatternType;
     description: string;
     learningInfo: string;
+    // How the pattern's instances appear in the simplified diagram. Defaults
+    // to 'circle'; 'none' keeps the instance's classes expanded.
+    simplifiedView?: "circle" | "none";
   };
   candidateTopologies: CandidateTopology[];
 };

@@ -40,6 +40,9 @@ export type PatternInstance = {
   patternType: string;
   description: string;
   learningInfo: string;
+  // Mirrors the pattern's metadata: instances collapse into one circle in
+  // the simplified diagram unless this is 'none'.
+  simplifiedView?: 'circle' | 'none';
   classFqns: string[];
   memberFqns: string[];
 };

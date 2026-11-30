@@ -13,6 +13,7 @@ type PatternDataDefinition = {
     patternType: string;
     description: string;
     learningInfo: string;
+    simplifiedView?: string;
   };
   candidateTopologies: unknown;
 };
@@ -82,6 +83,16 @@ export class PatternsAccess implements PatternsAccessInterface {
     }
 
     if (
+      definition.metadata.simplifiedView !== undefined &&
+      definition.metadata.simplifiedView !== "circle" &&
+      definition.metadata.simplifiedView !== "none"
+    ) {
+      throw new Error(
+        `Unknown simplified view: ${definition.metadata.simplifiedView}`,
+      );
+    }
+
+    if (
       !Array.isArray(definition.candidateTopologies) ||
       !definition.candidateTopologies.every(
         (topology: unknown) =>
@@ -114,6 +125,8 @@ export class PatternsAccess implements PatternsAccessInterface {
         patternType: definition.metadata.patternType,
         description: definition.metadata.description,
         learningInfo: definition.metadata.learningInfo,
+        simplifiedView: definition.metadata
+          .simplifiedView as PatternDefinition["metadata"]["simplifiedView"],
       },
       candidateTopologies:
         definition.candidateTopologies as PatternDefinition["candidateTopologies"],

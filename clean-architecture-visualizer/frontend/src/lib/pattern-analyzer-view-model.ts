@@ -36,6 +36,7 @@ export type PatternInstance = {
   patternType: string;
   description: string;
   learningInfo: string;
+  simplifiedView?: 'circle' | 'none';
   classFqns: string[];
   memberFqns: string[];
 };
@@ -44,7 +45,7 @@ export type PatternAnalyzerResponse = {
   classes: UmlClass[];
   relationships: UmlRelationship[];
   patternInstances: PatternInstance[];
-  // The same diagram with each Abstract Factory instance as one circle.
+  // The same diagram with each collapsible pattern instance as one circle.
   simplifiedClasses: UmlClass[];
   simplifiedRelationships: UmlRelationship[];
 };

@@ -68,6 +68,12 @@ const DesignPatternChecker = () => {
     [data, selectedInstanceId, selectedClassFqn]
   );
 
+  // The simplified diagram only differs when some pattern collapses to a
+  // circle; otherwise the toggle would switch between identical views.
+  const hasSimplifiedView =
+    data?.simplifiedClasses.some((umlClass) => umlClass.kind === 'circle') ??
+    false;
+
   const togglePattern = (patternId: string) => {
     setCheckedPatternIds((checked) =>
       checked.includes(patternId)
@@ -126,7 +132,7 @@ const DesignPatternChecker = () => {
         </Button>
         {isFetching && <CircularProgress size={20} />}
 
-        {viewModel && (
+        {viewModel && hasSimplifiedView && (
           <ToggleButtonGroup
             size="small"
             exclusive
