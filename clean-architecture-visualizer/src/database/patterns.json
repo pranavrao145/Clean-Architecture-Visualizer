@@ -59,6 +59,10 @@
                 {
                     "type": "METHOD",
                     "fqn": { "bind": "conditionalMethod" }
+                },
+                {
+                    "type": "IF_STATEMENT",
+                    "fqn": { "bind": "ifStatement" }
                 }
             ],
             "edges": [
@@ -68,12 +72,22 @@
                     "methodFqn": { "equalsBinding": "conditionalMethod" }
                 },
                 {
-                    "type": "CALLS",
-                    "callingMethodFqn": { "equalsBinding": "conditionalMethod" },
-                    "insideConditional": true,
-                    "isConstructorCall": false
+                    "type": "HAS_IF_STATEMENT",
+                    "methodFqn": { "equalsBinding": "conditionalMethod" },
+                    "ifStatementFqn": { "equalsBinding": "ifStatement" }
                 }
-            ]
+            ],
+            "collectMatches": [{
+                "nodes": [],
+                "edges": [
+                    {
+                        "type": "CALLS",
+                        "callingMethodFqn": { "equalsBinding": "conditionalMethod" },
+                        "ifStatementFqn": { "equalsBinding": "ifStatement" },
+                        "isConstructorCall": false
+                    }
+                ]
+            }]
         }]
     }
 }

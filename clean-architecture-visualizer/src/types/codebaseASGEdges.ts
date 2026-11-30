@@ -4,7 +4,8 @@ export type CodebaseASGEdge =
   | HasMethodEdge
   | ImplementsEdge
   | MutatesFieldEdge
-  | CallsEdge;
+  | CallsEdge
+  | HasIfStatementEdge;
 
 export type MutatingOperation = "ASSIGN";
 
@@ -24,6 +25,9 @@ export type HasMethodEdge = {
   type: "HAS_METHOD";
   ownerFqn: string;
   methodFqn: string;
+  // True when the owner inherits the method instead of declaring it.
+  // Optional so hand-built ASGs can omit it.
+  isInherited?: boolean;
 };
 
 export type ImplementsEdge = {
@@ -47,4 +51,16 @@ export type CallsEdge = {
   insideLoop: boolean;
   insideConditional: boolean;
   isConstructorCall: boolean;
+  // Outermost if/else-if chain around the call, and which branch holds it,
+  // nested ifs/loops included (null index when the call is in one of the
+  // chain's own conditions).
+  ifStatementFqn: string | null;
+  branchIndex: number | null;
+};
+
+// Links a method to an if/else-if chain in its body.
+export type HasIfStatementEdge = {
+  type: "HAS_IF_STATEMENT";
+  methodFqn: string;
+  ifStatementFqn: string;
 };

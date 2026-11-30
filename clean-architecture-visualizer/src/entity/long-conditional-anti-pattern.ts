@@ -1,25 +1,32 @@
-import type {
-  CallsEdge,
-  CodebaseASGEdge,
-  HasMethodEdge,
-} from '../types/codebaseASGEdges.js';
+import type { CodebaseASGEdge } from '../types/codebaseASGEdges.js';
 import type {
   ClassNode,
-  CodebaseASGNode,
+  IfStatementNode,
   MethodNode,
 } from '../types/codebaseASGNodes.js';
 import type { PatternDefinition } from '../types/patternDefinition.js';
-import { CodebaseASG } from './CodebaseASG.js';
+import type { CodebaseASG } from './CodebaseASG.js';
 import { Pattern } from './Pattern.js';
 import { PatternId } from './PatternId.js';
 import { PatternName } from './PatternName.js';
 import { PatternType } from './PatternType.js';
 
+/** The fewest branches (counting a final `else`) for a chain to be long. */
+export const MIN_BRANCHES = 4;
+
 /**
- * The fewest distinct methods a method must call from inside its conditionals
- * before its conditional logic counts as long.
+ * The fewest branches that must do something different from each other. Guard
+ * chains whose branches all do the same thing (e.g. log, return) are not
+ * choosing between behaviours, so Strategy would not help.
  */
-export const MIN_CONDITIONAL_CALLS = 4;
+export const MIN_DISTINCT_BRANCHES = 3;
+
+/**
+ * The smallest share of the method's decision points (cyclomatic complexity
+ * minus one) that must come from the chain. Below this, the method's
+ * complexity mostly lives elsewhere and the chain is not its main problem.
+ */
+export const MIN_COMPLEXITY_SHARE = 0.5;
 
 export class LongConditionalAntiPattern extends Pattern {
   constructor(data: PatternDefinition) {
@@ -45,48 +52,13 @@ export class LongConditionalAntiPattern extends Pattern {
   }
 
   /**
-   * The topology matches one conditional call at a time, so a method with many
-   * branches would show up once per call. This merges those matches into one
-   * candidate per method, holding every conditional call it makes.
-   */
-  override candidateIdentification(
-    fullCodebaseAsg: CodebaseASG
-  ): CodebaseASG[] {
-    const merged = new Map<
-      string,
-      { nodes: CodebaseASGNode[]; edges: CodebaseASGEdge[] }
-    >();
-
-    for (const candidate of super.candidateIdentification(fullCodebaseAsg)) {
-      const nodes = candidate.getNodes();
-      const edges = candidate.getEdges();
-      const key = nodes.map((node) => node.fqn).join('|');
-      const existing = merged.get(key);
-
-      if (!existing) {
-        merged.set(key, { nodes: [...nodes], edges: [...edges] });
-        continue;
-      }
-      for (const edge of edges) {
-        if (!existing.edges.includes(edge)) {
-          existing.edges.push(edge);
-        }
-      }
-    }
-
-    return [...merged.values()].map(
-      ({ nodes, edges }) => new CodebaseASG(nodes, edges)
-    );
-  }
-
-  /**
-   * Accepts a class method whose conditionals call at least
-   * MIN_CONDITIONAL_CALLS distinct methods, ignoring constructor calls.
+   * Accepts a class method's if/else-if chain that is long, dispatches to
+   * distinct behaviours, and is the main source of the method's complexity.
    */
   candidateVerification(candidateAsg: CodebaseASG): boolean {
     const nodes = candidateAsg.getNodes();
     const edges = candidateAsg.getEdges();
-    if (nodes.length !== 2) {
+    if (nodes.length !== 3) {
       return false;
     }
 
@@ -96,49 +68,87 @@ export class LongConditionalAntiPattern extends Pattern {
     const methodNode = nodes.find(
       (node): node is MethodNode => node.type === 'METHOD'
     );
-    if (!classNode || !methodNode) {
+    const ifNode = nodes.find(
+      (node): node is IfStatementNode => node.type === 'IF_STATEMENT'
+    );
+    if (!classNode || !methodNode || !ifNode) {
       return false;
     }
 
     return (
-      this.hasOwnershipEdge(edges, classNode, methodNode) &&
-      this.countConditionalCalls(edges, methodNode) >= MIN_CONDITIONAL_CALLS
+      this.hasOwnershipEdges(edges, classNode, methodNode, ifNode) &&
+      ifNode.branchCount >= MIN_BRANCHES &&
+      this.countDistinctBranches(edges, methodNode, ifNode) >=
+        MIN_DISTINCT_BRANCHES &&
+      this.complexityShare(methodNode, ifNode) >= MIN_COMPLEXITY_SHARE
     );
   }
 
-  /** Confirms that the class owns the method. */
-  private hasOwnershipEdge(
+  /** Confirms the class owns the method and the method owns the chain. */
+  private hasOwnershipEdges(
     edges: CodebaseASGEdge[],
     classNode: ClassNode,
-    methodNode: MethodNode
+    methodNode: MethodNode,
+    ifNode: IfStatementNode
   ): boolean {
-    return edges.some(
-      (edge): edge is HasMethodEdge =>
+    const ownsMethod = edges.some(
+      (edge) =>
         edge.type === 'HAS_METHOD' &&
         edge.ownerFqn === classNode.fqn &&
         edge.methodFqn === methodNode.fqn
     );
+    const ownsChain = edges.some(
+      (edge) =>
+        edge.type === 'HAS_IF_STATEMENT' &&
+        edge.methodFqn === methodNode.fqn &&
+        edge.ifStatementFqn === ifNode.fqn
+    );
+    return ownsMethod && ownsChain;
   }
 
   /**
-   * Counts the distinct methods called from inside the method's conditionals.
-   * Calling the same method in several branches counts once, as those
-   * branches don't behave differently.
+   * Counts branches that call a different set of methods than every other
+   * branch. Calls in the conditions (e.g. `kind.equals("cash")`) and
+   * constructor calls are ignored, as they don't show what a branch does.
    */
-  private countConditionalCalls(
+  private countDistinctBranches(
     edges: CodebaseASGEdge[],
-    methodNode: MethodNode
+    methodNode: MethodNode,
+    ifNode: IfStatementNode
   ): number {
-    const calledMethodFqns = edges
-      .filter(
-        (edge): edge is CallsEdge =>
-          edge.type === 'CALLS' &&
-          edge.callingMethodFqn === methodNode.fqn &&
-          edge.insideConditional &&
-          !edge.isConstructorCall
-      )
-      .map((edge) => edge.calledMethodFqn);
+    const callsByBranch = new Map<number, Set<string>>();
 
-    return new Set(calledMethodFqns).size;
+    for (const edge of edges) {
+      if (
+        edge.type === 'CALLS' &&
+        edge.callingMethodFqn === methodNode.fqn &&
+        edge.ifStatementFqn === ifNode.fqn &&
+        edge.branchIndex !== null &&
+        !edge.isConstructorCall
+      ) {
+        const calls = callsByBranch.get(edge.branchIndex) ?? new Set();
+        callsByBranch.set(edge.branchIndex, calls.add(edge.calledMethodFqn));
+      }
+    }
+
+    // Two branches behave the same when they call the same set of methods.
+    const behaviours = [...callsByBranch.values()].map((calls) =>
+      [...calls].sort().join('|')
+    );
+    return new Set(behaviours).size;
+  }
+
+  /**
+   * The fraction of the method's decision points that come from the chain.
+   * Returns 0 when the method's complexity is unknown, so it is rejected.
+   */
+  private complexityShare(
+    methodNode: MethodNode,
+    ifNode: IfStatementNode
+  ): number {
+    const methodDecisionPoints = (methodNode.cyclomaticComplexity ?? 0) - 1;
+    return methodDecisionPoints > 0
+      ? ifNode.decisionPoints / methodDecisionPoints
+      : 0;
   }
 }

@@ -112,6 +112,37 @@ describe('CodebaseInfoUML', () => {
     ).toBe('+ m(String, int): void');
   });
 
+  it('lists only declared methods, not inherited ones', () => {
+    const method = (fqn: string, name: string) => ({
+      type: 'METHOD' as const,
+      fqn,
+      name,
+      returnTypeFqn: 'void',
+      parameterFqns: [],
+      modifiers: ['PUBLIC' as const],
+    });
+    const asg = new CodebaseASG(
+      [
+        { type: 'CLASS', fqn: 'a.View', name: 'View', packageName: 'a', modifiers: [] },
+        method('a.View.draw()', 'draw'),
+        method('javax.swing.JPanel.updateUI()', 'updateUI'),
+      ],
+      [
+        { type: 'HAS_METHOD', ownerFqn: 'a.View', methodFqn: 'a.View.draw()', isInherited: false },
+        {
+          type: 'HAS_METHOD',
+          ownerFqn: 'a.View',
+          methodFqn: 'javax.swing.JPanel.updateUI()',
+          isInherited: true,
+        },
+      ]
+    );
+
+    expect(
+      new CodebaseInfoUML(asg, []).getClasses()[0].members.map((m) => m.fqn)
+    ).toEqual(['a.View.draw()']);
+  });
+
   it('resolves simple names into arrows and skips outside types', () => {
     const uml = new CodebaseInfoUML(makeSingletonASG(), []);
 
