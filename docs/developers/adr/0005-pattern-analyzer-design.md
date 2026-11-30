@@ -144,7 +144,7 @@ View Model decides positions and highlight colors (see decision 8).
 
 | Role | Pattern Analyzer |
 | --- | --- |
-| State | The JSON response (`PatternAnalyzerResponse`): UML classes, relationships, and pattern instances |
+| State | The JSON response body: UML classes, relationships, and pattern instances. Its frontend type is `PatternAnalyzerResponse` in `pattern-analyzer-view-model.ts`. (The backend Presenter has a different type with the same name, which wraps this body with an HTTP status.) |
 | Presenter | `PatternAnalyzerPresenter` builds the state from Output Data |
 | View Model | `PatternAnalyzerViewModel`, built in the frontend by `buildPatternAnalyzerViewModel` |
 | View | `DesignPatternChecker`, `UmlDiagram`, and `CodeLearnPanel` |
