@@ -14,7 +14,8 @@ export type UmlMember = {
 export type UmlClass = {
   fqn: string;
   name: string;
-  kind: 'class' | 'interface' | 'enum';
+  // 'circle' marks a collapsed pattern instance in the simplified diagram.
+  kind: 'class' | 'interface' | 'enum' | 'circle';
   codeText: string;
   members: UmlMember[];
   patternInstanceIds: string[];
@@ -43,6 +44,9 @@ export type PatternAnalyzerResponse = {
   classes: UmlClass[];
   relationships: UmlRelationship[];
   patternInstances: PatternInstance[];
+  // The same diagram with each Abstract Factory instance as one circle.
+  simplifiedClasses: UmlClass[];
+  simplifiedRelationships: UmlRelationship[];
 };
 
 // ----- What the view draws -----
@@ -64,6 +68,7 @@ export type ClassBox = Omit<UmlClass, 'members'> & {
   members: MemberRow[];
   x: number;
   y: number;
+  width: number;
   height: number;
 };
 
@@ -80,6 +85,7 @@ export type PatternAnalyzerViewModel = {
 // ----- Diagram measurements, in pixels -----
 
 export const CLASS_WIDTH = 280;
+export const CIRCLE_DIAMETER = 120;
 export const HEADER_HEIGHT = 36;
 export const ROW_HEIGHT = 26;
 const BOX_PADDING = 8;
@@ -164,21 +170,29 @@ function orderLayers(layers: string[][], links: Link[]): string[][] {
 // Classes with no arrows would all share one very wide layer, so they go in
 // columns underneath instead.
 function layOutClasses(
-  classes: Omit<ClassBox, 'x' | 'y' | 'height'>[],
+  classes: Omit<ClassBox, 'x' | 'y' | 'width' | 'height'>[],
   relationships: UmlRelationship[]
 ): ClassBox[] {
-  const heights = new Map(
+  const measurements = new Map(
     classes.map((umlClass) => [
       umlClass.fqn,
-      HEADER_HEIGHT +
-        Math.max(umlClass.members.length, 1) * ROW_HEIGHT +
-        BOX_PADDING,
+      umlClass.kind === 'circle'
+        ? { width: CIRCLE_DIAMETER, height: CIRCLE_DIAMETER }
+        : {
+            width: CLASS_WIDTH,
+            height:
+              HEADER_HEIGHT +
+              Math.max(umlClass.members.length, 1) * ROW_HEIGHT +
+              BOX_PADDING,
+          },
     ])
   );
-  const heightOf = (fqn: string) => heights.get(fqn) ?? 0;
+  const sizeOf = (fqn: string) =>
+    measurements.get(fqn) ?? { width: 0, height: 0 };
 
   const links = relationships.filter(
-    ({ fromFqn, toFqn }) => heights.has(fromFqn) && heights.has(toFqn)
+    ({ fromFqn, toFqn }) =>
+      measurements.has(fromFqn) && measurements.has(toFqn)
   );
   const linkedFqns = new Set(links.flatMap((l) => [l.fromFqn, l.toFqn]));
   const layers = orderLayers(groupIntoLayers(linkedFqns, links), links);
@@ -192,9 +206,14 @@ function layOutClasses(
   for (const layer of layers) {
     for (const fqn of layer) {
       const column = (offsets.get(fqn) ?? 0) + (widestLayer - 1) / 2;
-      positions.set(fqn, { x: column * (CLASS_WIDTH + GAP), y: nextLayerTop });
+      // Narrower nodes (circles) centre themselves in the column's pitch.
+      const x =
+        column * (CLASS_WIDTH + GAP) +
+        (CLASS_WIDTH - sizeOf(fqn).width) / 2;
+      positions.set(fqn, { x, y: nextLayerTop });
     }
-    nextLayerTop += Math.max(...layer.map(heightOf)) + GAP;
+    nextLayerTop +=
+      Math.max(...layer.map((fqn) => sizeOf(fqn).height)) + GAP;
   }
 
   const columnBottoms: number[] = Array(UNLINKED_COLUMN_COUNT).fill(
@@ -202,15 +221,16 @@ function layOutClasses(
   );
 
   return classes.map((umlClass) => {
-    const height = heightOf(umlClass.fqn);
+    const { width, height } = sizeOf(umlClass.fqn);
     const position = positions.get(umlClass.fqn);
-    if (position) return { ...umlClass, height, ...position };
+    if (position) return { ...umlClass, width, height, ...position };
 
     // Each unlinked class goes in the currently shortest column.
     const column = columnBottoms.indexOf(Math.min(...columnBottoms));
     const y = columnBottoms[column];
     columnBottoms[column] = y + height + GAP;
-    return { ...umlClass, height, x: column * (CLASS_WIDTH + GAP), y };
+    const x = column * (CLASS_WIDTH + GAP) + (CLASS_WIDTH - width) / 2;
+    return { ...umlClass, width, height, x, y };
   });
 }
 
@@ -252,9 +272,16 @@ export function arrowEndpoints(from: Rectangle, to: Rectangle) {
 export function buildPatternAnalyzerViewModel(
   response: PatternAnalyzerResponse,
   selectedInstanceId?: string,
-  selectedClassFqn?: string
+  selectedClassFqn?: string,
+  simplified = false
 ): PatternAnalyzerViewModel {
-  const { classes, relationships, patternInstances } = response;
+  const classes = simplified
+    ? response.simplifiedClasses
+    : response.classes;
+  const relationships = simplified
+    ? response.simplifiedRelationships
+    : response.relationships;
+  const { patternInstances } = response;
   const selectedInstance =
     patternInstances.find((instance) => instance.id === selectedInstanceId) ??
     patternInstances[0];
@@ -272,17 +299,55 @@ export function buildPatternAnalyzerViewModel(
       : 'unselected';
   };
 
-  const boxes = layOutClasses(
-    classes.map((umlClass) => ({
+  const toLayoutInput = (list: UmlClass[]) =>
+    list.map((umlClass) => ({
       ...umlClass,
       tone: toneOf(umlClass.patternInstanceIds),
       members: umlClass.members.map((member) => ({
         ...member,
         tone: toneOf(member.patternInstanceIds),
       })),
-    })),
-    relationships
-  );
+    }));
+
+  const boxes = layOutClasses(toLayoutInput(classes), relationships);
+
+  // The simplified diagram keeps the detailed layout: every surviving box
+  // stays put, and each circle takes the centre of the boxes it replaces.
+  if (simplified) {
+    const detailedByFqn = new Map(
+      layOutClasses(toLayoutInput(response.classes), response.relationships).map(
+        (box) => [box.fqn, box]
+      )
+    );
+    for (const box of boxes) {
+      if (box.kind !== 'circle') {
+        const detailed = detailedByFqn.get(box.fqn);
+        if (detailed) {
+          box.x = detailed.x;
+          box.y = detailed.y;
+        }
+        continue;
+      }
+
+      const instance = patternInstances.find(
+        (candidate) => candidate.id === box.patternInstanceIds[0]
+      );
+      const covered = (instance?.classFqns ?? [])
+        .map((fqn) => detailedByFqn.get(fqn))
+        .filter((detailed): detailed is ClassBox => detailed !== undefined);
+      if (covered.length === 0) continue;
+
+      const centerX =
+        covered.reduce((sum, coveredBox) => sum + coveredBox.x + coveredBox.width / 2, 0) /
+        covered.length;
+      const centerY =
+        covered.reduce((sum, coveredBox) => sum + coveredBox.y + coveredBox.height / 2, 0) /
+        covered.length;
+      box.x = centerX - box.width / 2;
+      box.y = centerY - box.height / 2;
+    }
+  }
+
   const boxesByFqn = new Map(boxes.map((box) => [box.fqn, box]));
 
   const arrows = relationships
@@ -294,10 +359,18 @@ export function buildPatternAnalyzerViewModel(
       tone: toneOf(relationship.patternInstanceIds),
     }));
 
+  // In the simplified diagram an instance's classes are gone, so fall back to
+  // its circle, which carries the same pattern instance ID.
+  const instanceFallbackFqn =
+    selectedInstance?.classFqns.find((fqn) => boxesByFqn.has(fqn)) ??
+    (selectedInstance &&
+      boxes.find((box) =>
+        box.patternInstanceIds.includes(selectedInstance.id)
+      )?.fqn);
   const selectedClassFqnOrDefault =
     (selectedClassFqn && boxesByFqn.has(selectedClassFqn)
       ? selectedClassFqn
-      : selectedInstance?.classFqns[0]) ?? boxes[0]?.fqn;
+      : instanceFallbackFqn) ?? boxes[0]?.fqn;
 
   return {
     classes: boxes,

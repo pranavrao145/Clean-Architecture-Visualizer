@@ -1,6 +1,8 @@
 // Plain data describing a UML class diagram of the analysed codebase.
 
-export type UmlClassKind = 'class' | 'interface' | 'enum';
+// 'circle' isn't a parsed type: the simplified diagram draws each collapsed
+// pattern instance as one.
+export type UmlClassKind = 'class' | 'interface' | 'enum' | 'circle';
 
 export type UmlMemberKind = 'field' | 'method' | 'constant';
 

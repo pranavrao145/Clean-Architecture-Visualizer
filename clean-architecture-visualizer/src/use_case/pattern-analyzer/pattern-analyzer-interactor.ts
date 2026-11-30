@@ -52,7 +52,9 @@ export class PatternAnalyzerInteractor implements PatternAnalyzerInputBoundary {
         new PatternAnalyzerOutputData(
           codebaseInfoUml.getClasses(),
           codebaseInfoUml.getRelationships(),
-          codebaseInfoUml.getPatternInstances()
+          codebaseInfoUml.getPatternInstances(),
+          codebaseInfoUml.getSimplifiedClasses(),
+          codebaseInfoUml.getSimplifiedRelationships()
         )
       );
     } catch (error) {

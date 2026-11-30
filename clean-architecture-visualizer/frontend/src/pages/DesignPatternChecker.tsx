@@ -7,6 +7,8 @@ import {
   CircularProgress,
   FormControlLabel,
   Stack,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import axios from 'axios';
@@ -38,6 +40,7 @@ const DesignPatternChecker = () => {
   );
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>();
   const [selectedClassFqn, setSelectedClassFqn] = useState<string>();
+  const [simplified, setSimplified] = useState(false);
 
   // Runs as soon as the page opens; the button below runs it again.
   const { data, error, isFetching, refetch } =
@@ -45,6 +48,20 @@ const DesignPatternChecker = () => {
   const noPatternChecked = checkedPatternIds.length === 0;
 
   const viewModel = useMemo(
+    () =>
+      data &&
+      buildPatternAnalyzerViewModel(
+        data,
+        selectedInstanceId,
+        selectedClassFqn,
+        simplified
+      ),
+    [data, selectedInstanceId, selectedClassFqn, simplified]
+  );
+
+  // The Learn tab always explains the detailed diagram, even while the
+  // simplified one is on screen.
+  const learnViewModel = useMemo(
     () =>
       data &&
       buildPatternAnalyzerViewModel(data, selectedInstanceId, selectedClassFqn),
@@ -108,6 +125,23 @@ const DesignPatternChecker = () => {
           {t('reAnalyze')}
         </Button>
         {isFetching && <CircularProgress size={20} />}
+
+        {viewModel && (
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={simplified ? 'simplified' : 'detailed'}
+            onChange={(_event, value) => {
+              if (value) setSimplified(value === 'simplified');
+            }}
+            aria-label={t('view.label')}
+          >
+            <ToggleButton value="detailed">{t('view.detailed')}</ToggleButton>
+            <ToggleButton value="simplified">
+              {t('view.simplified')}
+            </ToggleButton>
+          </ToggleButtonGroup>
+        )}
 
         {viewModel && (
           <Stack
@@ -205,7 +239,7 @@ const DesignPatternChecker = () => {
               borderColor: 'text.primary',
             }}
           >
-            <CodeLearnPanel viewModel={viewModel} />
+            <CodeLearnPanel viewModel={viewModel} learnViewModel={learnViewModel} />
           </Box>
         </Box>
       )}

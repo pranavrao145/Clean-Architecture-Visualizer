@@ -16,6 +16,7 @@ import type {
 } from '../types/codebaseASGNodes.js';
 import type { CodebaseASG } from './CodebaseASG.js';
 import type { Pattern } from './Pattern.js';
+import { PatternId } from './PatternId.js';
 
 export type PatternMatch = {
   pattern: Pattern;
@@ -65,6 +66,8 @@ export class CodebaseInfoUML {
   private readonly classes: UmlClass[];
   private readonly relationships: UmlRelationship[];
   private readonly patternInstances: PatternInstance[];
+  private readonly simplifiedClasses: UmlClass[];
+  private readonly simplifiedRelationships: UmlRelationship[];
 
   private readonly instanceIdsByElement = new Map<string, string[]>();
   private readonly classNodes: ClassLikeNode[];
@@ -82,6 +85,10 @@ export class CodebaseInfoUML {
       this.buildClass(node, codebaseAsg.getEdges())
     );
     this.relationships = this.buildRelationships(codebaseAsg.getEdges());
+
+    const simplified = this.buildSimplifiedDiagram();
+    this.simplifiedClasses = simplified.classes;
+    this.simplifiedRelationships = simplified.relationships;
   }
 
   getClasses(): UmlClass[] {
@@ -94,6 +101,14 @@ export class CodebaseInfoUML {
 
   getPatternInstances(): PatternInstance[] {
     return this.patternInstances;
+  }
+
+  getSimplifiedClasses(): UmlClass[] {
+    return this.simplifiedClasses;
+  }
+
+  getSimplifiedRelationships(): UmlRelationship[] {
+    return this.simplifiedRelationships;
   }
 
   private buildPatternInstance(
@@ -269,6 +284,81 @@ export class CodebaseInfoUML {
       toFqn,
       patternInstanceIds: this.instanceIdsOf(id),
     };
+  }
+
+  /**
+   * The same diagram with each Abstract Factory instance collapsed into a
+   * single circle: the classes it covers disappear, arrows that crossed its
+   * boundary re-point to the circle, and arrows inside it are dropped.
+   */
+  private buildSimplifiedDiagram(): {
+    classes: UmlClass[];
+    relationships: UmlRelationship[];
+  } {
+    const circleFqnByClassFqn = new Map<string, string>();
+    const circles: UmlClass[] = [];
+
+    for (const instance of this.patternInstances) {
+      if (instance.patternId !== PatternId.AbstractFactory) continue;
+
+      const circleFqn = `circle:${instance.id}`;
+      circles.push({
+        fqn: circleFqn,
+        name: instance.patternName,
+        kind: 'circle',
+        codeText: `// ${instance.patternName}: ${instance.classFqns.join(', ')}`,
+        members: [],
+        patternInstanceIds: [instance.id],
+      });
+      for (const classFqn of instance.classFqns) {
+        if (!circleFqnByClassFqn.has(classFqn)) {
+          circleFqnByClassFqn.set(classFqn, circleFqn);
+        }
+      }
+    }
+
+    if (circles.length === 0) {
+      return { classes: this.classes, relationships: this.relationships };
+    }
+
+    const classes = [
+      ...this.classes.filter(
+        (umlClass) => !circleFqnByClassFqn.has(umlClass.fqn)
+      ),
+      ...circles,
+    ];
+
+    const instanceIdByCircleFqn = new Map(
+      circles.map((circle) => [circle.fqn, circle.patternInstanceIds[0]])
+    );
+    const relationships = new Map<string, UmlRelationship>();
+    for (const relationship of this.relationships) {
+      const fromFqn =
+        circleFqnByClassFqn.get(relationship.fromFqn) ?? relationship.fromFqn;
+      const toFqn =
+        circleFqnByClassFqn.get(relationship.toFqn) ?? relationship.toFqn;
+      if (fromFqn === toFqn) continue;
+
+      const patternInstanceIds = new Set(relationship.patternInstanceIds);
+      for (const endpoint of [relationship.fromFqn, relationship.toFqn]) {
+        const circleFqn = circleFqnByClassFqn.get(endpoint);
+        const instanceId = circleFqn
+          ? instanceIdByCircleFqn.get(circleFqn)
+          : undefined;
+        if (instanceId) patternInstanceIds.add(instanceId);
+      }
+
+      const id = `${relationship.kind}:${fromFqn}->${toFqn}`;
+      relationships.set(id, {
+        id,
+        kind: relationship.kind,
+        fromFqn,
+        toFqn,
+        patternInstanceIds: [...patternInstanceIds],
+      });
+    }
+
+    return { classes, relationships: [...relationships.values()] };
   }
 
   private resolveClassFqn(reference: string): string | undefined {

@@ -4,12 +4,15 @@ import type {
   UmlRelationship,
 } from '../../types/codebase-info-uml.js';
 
-// The UML class diagram, and the pattern instances to highlight on it.
+// The UML class diagram, its simplified variant, and the pattern instances
+// to highlight on them.
 export class PatternAnalyzerOutputData {
   constructor(
     private readonly classes: UmlClass[],
     private readonly relationships: UmlRelationship[],
-    private readonly patternInstances: PatternInstance[]
+    private readonly patternInstances: PatternInstance[],
+    private readonly simplifiedClasses: UmlClass[],
+    private readonly simplifiedRelationships: UmlRelationship[]
   ) {}
 
   getClasses(): UmlClass[] {
@@ -22,5 +25,13 @@ export class PatternAnalyzerOutputData {
 
   getPatternInstances(): PatternInstance[] {
     return this.patternInstances;
+  }
+
+  getSimplifiedClasses(): UmlClass[] {
+    return this.simplifiedClasses;
+  }
+
+  getSimplifiedRelationships(): UmlRelationship[] {
+    return this.simplifiedRelationships;
   }
 }

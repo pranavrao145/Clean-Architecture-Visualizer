@@ -20,6 +20,8 @@ export class PatternAnalyzerPresenter implements PatternAnalyzerOutputBoundary {
         classes: outputData.getClasses(),
         relationships: outputData.getRelationships(),
         patternInstances: outputData.getPatternInstances(),
+        simplifiedClasses: outputData.getSimplifiedClasses(),
+        simplifiedRelationships: outputData.getSimplifiedRelationships(),
       },
     };
   }

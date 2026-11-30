@@ -16,6 +16,7 @@ import 'reactflow/dist/style.css';
 import {
   arrowEndpoints,
   CLASS_WIDTH,
+  CIRCLE_DIAMETER,
   type ClassBox,
   HEADER_HEIGHT,
   HIGHLIGHT_COLORS,
@@ -140,6 +141,56 @@ const ClassNode = ({ data }: NodeProps<ClassNodeData>) => {
   );
 };
 
+// A collapsed pattern instance in the simplified diagram: one circle standing
+// in for the group of classes it covers.
+const CircleNode = ({ data }: NodeProps<ClassNodeData>) => {
+  const { box, isSelected, onSelect } = data;
+
+  return (
+    <Box
+      component="button"
+      data-testid={`class-${box.fqn}`}
+      onClick={() => onSelect(box.fqn, box.patternInstanceIds)}
+      sx={{
+        all: 'unset',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        boxSizing: 'border-box',
+        width: CIRCLE_DIAMETER,
+        height: CIRCLE_DIAMETER,
+        borderRadius: '50%',
+        bgcolor:
+          box.tone === 'none'
+            ? 'background.paper'
+            : HIGHLIGHT_COLORS[box.tone],
+        border: isSelected ? '3px solid' : '2px solid',
+        borderColor: 'text.primary',
+        fontWeight: 700,
+        textAlign: 'center',
+        px: 1,
+        cursor: 'grab',
+        overflow: 'hidden',
+        '&:focus-visible': { outline: '2px solid', outlineOffset: -2 },
+      }}
+    >
+      <Handle
+        type="target"
+        position={Position.Top}
+        isConnectable={false}
+        style={hiddenHandleStyle}
+      />
+      {box.name}
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        isConnectable={false}
+        style={hiddenHandleStyle}
+      />
+    </Box>
+  );
+};
+
 /**
  * Draws an arrow in UML style, with a green or red band when highlighted. React
  * Flow draws edges beneath nodes, so an arrow never covers a box's text.
@@ -191,7 +242,7 @@ const ArrowEdge = ({
 };
 
 // Kept outside the component, as React Flow asks, so they don't remount boxes.
-const nodeTypes = { umlClass: ClassNode };
+const nodeTypes = { umlClass: ClassNode, umlCircle: CircleNode };
 const edgeTypes = { umlArrow: ArrowEdge };
 
 const ArrowMarkers = () => (
@@ -250,9 +301,9 @@ export const UmlDiagram = ({ viewModel, onSelect }: UmlDiagramProps) => {
           ? { ...node, data }
           : {
               id: box.fqn,
-              type: 'umlClass',
+              type: box.kind === 'circle' ? 'umlCircle' : 'umlClass',
               position: { x: box.x, y: box.y },
-              width: CLASS_WIDTH,
+              width: box.width,
               height: box.height,
               data,
             };
