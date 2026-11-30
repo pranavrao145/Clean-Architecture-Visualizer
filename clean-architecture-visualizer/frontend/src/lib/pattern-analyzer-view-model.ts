@@ -36,7 +36,7 @@ export type PatternInstance = {
   patternType: string;
   description: string;
   learningInfo: string;
-  simplifiedView?: 'circle' | 'none';
+  simplifiedView?: 'circle';
   classFqns: string[];
   memberFqns: string[];
 };

@@ -1,5 +1,7 @@
 // Plain data describing a UML class diagram of the analysed codebase.
 
+import type { SimplifiedView } from '../entity/SimplifiedView.js';
+
 // 'circle' isn't a parsed type: the simplified diagram draws each collapsed
 // pattern instance as one.
 export type UmlClassKind = 'class' | 'interface' | 'enum' | 'circle';
@@ -40,9 +42,9 @@ export type PatternInstance = {
   patternType: string;
   description: string;
   learningInfo: string;
-  // Mirrors the pattern's metadata: instances collapse into one circle in
-  // the simplified diagram unless this is 'none'.
-  simplifiedView?: 'circle' | 'none';
+  // Mirrors the pattern's metadata: 'circle' instances collapse into one
+  // node in the simplified diagram.
+  simplifiedView?: SimplifiedView;
   classFqns: string[];
   memberFqns: string[];
 };
