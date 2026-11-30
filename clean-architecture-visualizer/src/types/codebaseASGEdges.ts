@@ -43,7 +43,7 @@ export type CallsEdge = {
   type: "CALLS";
   callingMethodFqn: string;
   calledMethodFqn: string;
-  targetObjectFqn: string;
+  targetObjectFqn: string | null;
   insideLoop: boolean;
   insideConditional: boolean;
   isConstructorCall: boolean;

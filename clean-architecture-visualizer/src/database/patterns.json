@@ -1,4 +1,13 @@
 {
+    "abstract-factory": {
+        "metadata": {
+            "patternName": "AbstractFactory",
+            "patternType": "Design Pattern",
+            "description": "Creational design pattern. Provides an interface for creating families of related products without specifying their concrete classes.",
+            "learningInfo": "Use Abstract Factory when a client must work with related product families through abstractions and concrete implementations can vary independently."
+        },
+        "candidateTopologies": []
+    },
     "singleton": {
         "metadata": {
             "patternName": "Singleton",
