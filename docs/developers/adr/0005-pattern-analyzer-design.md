@@ -5,7 +5,7 @@ and highlights them on a UML class diagram. This ADR records the main design cho
 it and what each one costs. For how the feature works, see the
 [Pattern Analyzer guide](../Pattern-Analyzer.md).
 
-Recorded: 2026-11-23. Status: Pending Acceptance.
+Recorded: 2026-11-23. Revised: 2026-11-30 (decision 8). Status: Pending Acceptance.
 
 ## Summary
 
@@ -18,7 +18,7 @@ Recorded: 2026-11-23. Status: Pending Acceptance.
 | 5 | Build only the patterns the user asked for, on each request | Unused patterns cost nothing | Small repeated work per request |
 | 6 | Re-parse the project on every request | Results are always up to date | Slow on large projects |
 | 7 | Turn the ASG into UML in an entity (`CodebaseInfoUML`); lay it out in the frontend | The backend sends plain data; the frontend controls the drawing | The response includes every class |
-| 8 | Put the View Model in the frontend, not the backend | Clicks and selections update instantly, with no server call | The Presenter no longer updates the View Model directly |
+| 8 | The JSON response is the View Model's state; the View Model is in the frontend | Same roles as the CA Engine; clicks update instantly | A network request replaces the Presenter calling `setState` |
 
 ## 1. Two passes: shape query, then code check
 
@@ -128,7 +128,7 @@ would be the obvious next step.
 **Decision.** The Interactor builds a `CodebaseInfoUML` entity from the full ASG and the
 pattern instances. Output Data holds only plain data: UML classes, relationships, and
 pattern instances. Every element lists the `patternInstanceIds` it belongs to. The frontend
-ViewModel decides positions and highlight colors.
+View Model decides positions and highlight colors (see decision 8).
 
 **Tradeoffs.**
 
@@ -138,32 +138,30 @@ ViewModel decides positions and highlight colors.
 - ❌ The response types are written twice, in `src/types/codebase-info-uml.ts` and
 `frontend/src/lib/pattern-analyzer-view-model.ts`, and must be kept in sync by hand.
 
-## 8. The View Model lives in the frontend
+## 8. The JSON response is the View Model's state
 
-**Decision.** The Pattern Analyzer's View Model is in the frontend, in
-`frontend/src/lib/pattern-analyzer-view-model.ts`. The backend Presenter only turns Output
-Data into a JSON response. In the browser, `buildPatternAnalyzerViewModel` takes that
-response plus what the user has selected and works out:
+**Decision.** The Pattern Analyzer uses the CA Engine's View Model and State roles:
 
-- where each class box goes
-- the highlight color of each class, member, and arrow
-- which pattern instance and class are selected, with a fallback when a selection
-disappears after re-analyzing
+| Role | Pattern Analyzer |
+| --- | --- |
+| State | The JSON response (`PatternAnalyzerResponse`): UML classes, relationships, and pattern instances |
+| Presenter | `PatternAnalyzerPresenter` builds the state from Output Data |
+| View Model | `PatternAnalyzerViewModel`, built in the frontend by `buildPatternAnalyzerViewModel` |
+| View | `DesignPatternChecker`, `UmlDiagram`, and `CodeLearnPanel` |
 
-**Why.** Most of what the View Model holds is screen state: positions, colors, and the
-current selection. These change every time the user clicks a pattern instance or a class.
-In the browser, a click just rebuilds the View Model from the response it already has.
-On the backend, every click would need a request to the server, and the server would have
-to remember each user's selection.
+The View Model holds the state and adds what the screen needs: box positions, highlight
+colors, and the current selection.
+
+**Why.** The Presenter decides *what* to show (the state). The View Model decides *how* to
+show it. The View Model is in the browser because the selection changes on every click, and
+the browser can rebuild the View Model from the state it already has.
 
 **Tradeoffs.**
 
-- ✅ Selecting an instance or a class updates the diagram instantly, without calling the
-server or running JavaParser again.
-- ✅ The backend stays stateless: it returns the same data whatever the user has selected.
-- ✅ `buildPatternAnalyzerViewModel` is a pure function, so it is easy to unit test
-(`frontend/tests/unit/lib/pattern-analyzer-view-model.test.ts`).
-- ✅ Layout and color changes don't touch the backend.
-- ❌ This is not the textbook CA Engine. In Clean Architecture, the Presenter updates the  
-View Model directly. Here, a JSON response sits between them, so students reading the code  
-see the Presenter and the View Model in different programs.
+- ✅ Same roles as the CA Engine.
+- ✅ Clicks update the diagram instantly, with no server call.
+- ✅ The backend stays stateless.
+- ❌ The Presenter and the View Model are in different programs, so a network request
+replaces the Presenter calling `setState`.
+- ❌ The state's type is written in both the backend and the frontend, and must be kept in
+sync by hand (see decision 7).
