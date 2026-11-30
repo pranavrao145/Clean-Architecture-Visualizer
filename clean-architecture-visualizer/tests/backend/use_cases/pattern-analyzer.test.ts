@@ -71,7 +71,7 @@ describe('Pattern Analyzer use case', () => {
         { type: 'HAS_FIELD', ownerFqn: 'Adapter', fieldFqn: 'Adapter.delegate' },
         { type: 'HAS_METHOD', ownerFqn: 'Target', methodFqn: 'Target.play()' },
         { type: 'HAS_METHOD', ownerFqn: 'Adapter', methodFqn: 'Adapter.play()' },
-        { type: 'CALLS', callingMethodFqn: 'Adapter.play()', calledMethodFqn: 'Adaptee.execute()', targetObjectFqn: 'Adapter.delegate', insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false },
+        { type: 'CALLS', callingMethodFqn: 'Adapter.play()', calledMethodFqn: 'Adaptee.execute()', targetObjectFqn: 'Adapter.delegate', insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false, ifStatementFqn: null, branchIndex: null },
       ]
     );
     const { status, body } = await analyze(['adapter'], async () => graph);

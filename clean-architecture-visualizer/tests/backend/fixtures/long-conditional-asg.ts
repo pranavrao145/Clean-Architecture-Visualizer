@@ -2,9 +2,36 @@ import { CodebaseASG } from '../../../src/entity/CodebaseASG.js';
 import type { CodebaseASGEdge } from '../../../src/types/codebaseASGEdges.js';
 import type { CodebaseASGNode } from '../../../src/types/codebaseASGNodes.js';
 
-// In the JavaParser CLI's real output, a `Payment` whose `pay` picks one of
-// four `Card` calls with an if/else-if chain, and whose `ship` has a short
-// three-case switch plus one call outside it.
+// Shaped like the JavaParser CLI's real output for a `Payment` class with four
+// if/else-if chains. Only `pay` is a long conditional; each other method fails
+// one verification rule:
+// - pay:      4 branches, each calling a different `Card` method       (match)
+// - ship:     only 3 branches                                     (too short)
+// - validate: 4 branches that all just call `log()`       (no distinct work)
+// - process:  4-branch chain, but most complexity comes from loops elsewhere
+export const PAY = 'app.Payment.pay(java.lang.String, int)';
+export const SHIP = 'app.Payment.ship(int)';
+export const VALIDATE = 'app.Payment.validate(int)';
+export const PROCESS = 'app.Payment.process(int)';
+
+const ifFqn = (methodFqn: string) => `${methodFqn}#if@5:5`;
+
+const method = (fqn: string, cyclomaticComplexity: number) => ({
+  type: 'METHOD',
+  fqn,
+  name: fqn.slice('app.Payment.'.length, fqn.indexOf('(')),
+  returnTypeFqn: 'void',
+  parameterFqns: [],
+  modifiers: ['PUBLIC'],
+  cyclomaticComplexity,
+});
+
+const ifStatement = (
+  methodFqn: string,
+  branchCount: number,
+  decisionPoints: number
+) => ({ type: 'IF_STATEMENT', fqn: ifFqn(methodFqn), branchCount, decisionPoints });
+
 const nodes = [
   {
     type: 'CLASS',
@@ -20,22 +47,14 @@ const nodes = [
     typeFqn: 'app.Card',
     modifiers: ['PRIVATE'],
   },
-  {
-    type: 'METHOD',
-    fqn: 'app.Payment.pay(java.lang.String, int)',
-    name: 'pay',
-    returnTypeFqn: 'void',
-    parameterFqns: 'java.lang.String,int',
-    modifiers: ['PUBLIC'],
-  },
-  {
-    type: 'METHOD',
-    fqn: 'app.Payment.ship(int)',
-    name: 'ship',
-    returnTypeFqn: 'void',
-    parameterFqns: 'int',
-    modifiers: ['PUBLIC'],
-  },
+  method(PAY, 6),
+  ifStatement(PAY, 4, 4),
+  method(SHIP, 3),
+  ifStatement(SHIP, 3, 2),
+  method(VALIDATE, 4),
+  ifStatement(VALIDATE, 4, 3),
+  method(PROCESS, 12),
+  ifStatement(PROCESS, 4, 3),
   {
     type: 'CLASS',
     fqn: 'app.Card',
@@ -45,42 +64,52 @@ const nodes = [
   },
 ] as unknown as CodebaseASGNode[];
 
-const PAY = 'app.Payment.pay(java.lang.String, int)';
-const SHIP = 'app.Payment.ship(int)';
-
+/** A call from `methodFqn`; `branchIndex` null means it's in a condition. */
 const call = (
-  callingMethodFqn: string,
+  methodFqn: string,
   calledMethodFqn: string,
-  insideConditional = true
+  branchIndex: number | null,
+  inChain = true
 ): CodebaseASGEdge => ({
   type: 'CALLS',
-  callingMethodFqn,
+  callingMethodFqn: methodFqn,
   calledMethodFqn,
-  targetObjectFqn: calledMethodFqn.startsWith('java.lang.String')
-    ? 'java.lang.String'
-    : 'app.Card',
+  targetObjectFqn: 'app.Card',
   insideLoop: false,
-  insideConditional,
+  insideConditional: inChain,
   isConstructorCall: false,
   isStaticCall: false,
+  ifStatementFqn: inChain ? ifFqn(methodFqn) : null,
+  branchIndex,
 });
+
+const owns = (methodFqn: string): CodebaseASGEdge[] => [
+  { type: 'HAS_METHOD', ownerFqn: 'app.Payment', methodFqn },
+  {
+    type: 'HAS_IF_STATEMENT',
+    methodFqn,
+    ifStatementFqn: ifFqn(methodFqn),
+  },
+];
 
 const edges: CodebaseASGEdge[] = [
   { type: 'HAS_FIELD', ownerFqn: 'app.Payment', fieldFqn: 'app.Payment.card' },
-  { type: 'HAS_METHOD', ownerFqn: 'app.Payment', methodFqn: PAY },
-  { type: 'HAS_METHOD', ownerFqn: 'app.Payment', methodFqn: SHIP },
-  // Each `kind.equals(...)` check is reported as a conditional call too.
-  call(PAY, 'java.lang.String.equals(java.lang.Object)'),
-  call(PAY, 'java.lang.String.equals(java.lang.Object)'),
-  call(PAY, 'java.lang.String.equals(java.lang.Object)'),
-  call(PAY, 'app.Card.chargeCash(int)'),
-  call(PAY, 'app.Card.chargeCrypto(int)'),
-  call(PAY, 'app.Card.chargePaypal(int)'),
-  call(PAY, 'app.Card.chargeCard(int)'),
-  call(SHIP, 'app.Card.a()'),
-  call(SHIP, 'app.Card.b()'),
-  call(SHIP, 'app.Card.c()'),
-  call(SHIP, 'app.Card.d()', false),
+  ...[PAY, SHIP, VALIDATE, PROCESS].flatMap(owns),
+  // `kind.equals(...)` in the conditions: part of the chain, but in no branch.
+  call(PAY, 'java.lang.String.equals(java.lang.Object)', null),
+  call(PAY, 'app.Card.chargeCash(int)', 0),
+  call(PAY, 'app.Card.chargeCrypto(int)', 1),
+  call(PAY, 'app.Card.chargePaypal(int)', 2),
+  call(PAY, 'app.Card.chargeCard(int)', 3),
+  call(PAY, 'app.Card.log()', null, false), // after the chain
+  call(SHIP, 'app.Card.a()', 0),
+  call(SHIP, 'app.Card.b()', 1),
+  call(SHIP, 'app.Card.c()', 2),
+  ...[0, 1, 2, 3].map((branch) => call(VALIDATE, 'app.Card.log()', branch)),
+  call(PROCESS, 'app.Card.a()', 0),
+  call(PROCESS, 'app.Card.b()', 1),
+  call(PROCESS, 'app.Card.c()', 2),
+  call(PROCESS, 'app.Card.d()', 3),
 ];
 
 export const makeLongConditionalAsg = () => new CodebaseASG(nodes, edges);

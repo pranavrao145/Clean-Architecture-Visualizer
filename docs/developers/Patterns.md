@@ -206,15 +206,26 @@ The array of topologies still expresses alternatives of a whole topology; use
 subgraph queries, transitive paths, and inspecting data absent from the ASG
 are not supported.
 
-A topology has a fixed size, so it can't say "at least four calls". When a
-pattern depends on how many times something occurs, match one occurrence in the
-topology and override `candidateIdentification` to merge the matches. The Long
-Conditional Statements anti-pattern does this: its topology matches a class, one
-of its methods, and a single `CALLS` edge made inside a conditional.
-`LongConditionalAntiPattern` then merges every match for the same method into
-one candidate, and `candidateVerification` counts the distinct methods called
-from inside its conditionals. Without the merge, a method would be reported once
-per conditional call.
+A topology has a fixed size, so it can't say "at least four branches". When a
+pattern depends on how many times something occurs, match the fixed part in the
+topology, gather the repeated part with `collectMatches`, and count it in
+`candidateVerification`. The Long Conditional Statements anti-pattern does this:
+its topology matches a class, one of its methods, and an `IF_STATEMENT` chain in
+that method, then collects every `CALLS` edge made inside the chain.
+`LongConditionalAntiPattern` then flags the chain when all three hold:
+
+1. **It's long:** the chain has at least `MIN_BRANCHES` (4) branches, counting
+   the final `else`.
+2. **Its branches do different things:** at least `MIN_DISTINCT_BRANCHES` (3)
+   branches call different methods. Calls inside the `if (...)` conditions
+   don't count.
+3. **It's the main source of the method's complexity:** at least
+   `MIN_COMPLEXITY_SHARE` (half) of the method's cyclomatic complexity comes
+   from inside the chain.
+
+A branch includes everything nested inside it, such as inner `if`s and loops.
+As a result, a chain nested inside another `if` is only detected through the
+chain that contains it.
 
 ## Adding a New Pattern
 
