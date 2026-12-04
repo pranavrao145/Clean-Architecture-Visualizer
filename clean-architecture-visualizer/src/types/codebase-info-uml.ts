@@ -22,6 +22,9 @@ export type UmlClass = {
   fqn: string;
   name: string;
   kind: UmlClassKind;
+  // Set on nodes the simplified diagram generates for a collapsed pattern
+  // instance; says which SimplifiedView drew them.
+  simplifiedView?: SimplifiedView;
   codeText: string;
   members: UmlMember[];
   patternInstanceIds: string[];

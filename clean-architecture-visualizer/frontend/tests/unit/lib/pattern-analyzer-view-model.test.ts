@@ -210,3 +210,68 @@ describe('arrowEndpoints', () => {
     ).toEqual({ x1: 50, y1: 25, x2: 50, y2: 25 });
   });
 });
+
+describe('simplified view', () => {
+  // Logger collapsed into its circle; Report and the other classes survive.
+  const circle = {
+    ...mockPatternAnalyzerResponse.classes[0],
+    fqn: 'circle:singleton-0',
+    name: 'Singleton',
+    kind: 'circle' as const,
+    simplifiedView: 'circle' as const,
+    members: [],
+  };
+  const simplifiedResponse: PatternAnalyzerResponse = {
+    ...mockPatternAnalyzerResponse,
+    simplifiedClasses: [circle, mockPatternAnalyzerResponse.classes[1]],
+    simplifiedRelationships: [],
+  };
+
+  it('sizes a collapsed node from its simplified view spec', () => {
+    const { classes } = buildPatternAnalyzerViewModel(
+      simplifiedResponse,
+      undefined,
+      undefined,
+      true
+    );
+    const box = classes.find((c) => c.fqn === 'circle:singleton-0');
+
+    expect(box?.width).toBe(120);
+    expect(box?.height).toBe(120);
+  });
+
+  it('keeps surviving boxes where the detailed layout put them', () => {
+    const detailed = buildPatternAnalyzerViewModel(simplifiedResponse);
+    const simplified = buildPatternAnalyzerViewModel(
+      simplifiedResponse,
+      undefined,
+      undefined,
+      true
+    );
+    const report = (boxes: typeof detailed.classes) =>
+      boxes.find((c) => c.fqn === 'app.Report');
+
+    expect(report(simplified.classes)?.x).toBe(report(detailed.classes)?.x);
+    expect(report(simplified.classes)?.y).toBe(report(detailed.classes)?.y);
+  });
+
+  it('centres a collapsed node on the classes it replaces', () => {
+    const detailed = buildPatternAnalyzerViewModel(simplifiedResponse);
+    const simplified = buildPatternAnalyzerViewModel(
+      simplifiedResponse,
+      undefined,
+      undefined,
+      true
+    );
+    const logger = detailed.classes.find((c) => c.fqn === 'app.Logger');
+    const box = simplified.classes.find((c) => c.fqn === 'circle:singleton-0');
+
+    expect(logger).toBeDefined();
+    expect(box?.x).toBeCloseTo(
+      (logger?.x ?? 0) + (logger?.width ?? 0) / 2 - (box?.width ?? 0) / 2
+    );
+    expect(box?.y).toBeCloseTo(
+      (logger?.y ?? 0) + (logger?.height ?? 0) / 2 - (box?.height ?? 0) / 2
+    );
+  });
+});

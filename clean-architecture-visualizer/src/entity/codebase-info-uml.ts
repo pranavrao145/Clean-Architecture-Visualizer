@@ -15,8 +15,9 @@ import type {
   MethodNode,
 } from '../types/codebaseASGNodes.js';
 import type { CodebaseASG } from './CodebaseASG.js';
+import { CommonSimplifiedViewFactory } from './CommonSimplifiedViewFactory.js';
 import type { Pattern } from './Pattern.js';
-import { SimplifiedView } from './SimplifiedView.js';
+import type { SimplifiedInstanceViewFactory } from './SimplifiedInstanceViewFactory.js';
 
 export type PatternMatch = {
   pattern: Pattern;
@@ -73,7 +74,12 @@ export class CodebaseInfoUML {
   private readonly classNodes: ClassLikeNode[];
   private readonly nodesByFqn: Map<string, CodebaseASGNode>;
 
-  constructor(codebaseAsg: CodebaseASG, patternMatches: PatternMatch[]) {
+  constructor(
+    codebaseAsg: CodebaseASG,
+    patternMatches: PatternMatch[],
+    private readonly simplifiedViewFactory: SimplifiedInstanceViewFactory =
+      new CommonSimplifiedViewFactory()
+  ) {
     const nodes = codebaseAsg.getNodes();
     this.classNodes = nodes.filter(isClassLike);
     this.nodesByFqn = new Map(nodes.map((node) => [node.fqn, node]));
@@ -288,64 +294,57 @@ export class CodebaseInfoUML {
   }
 
   /**
-   * The same diagram with each instance whose pattern declares a simplified
-   * view collapsed into a single circle: the classes it covers disappear,
-   * arrows that crossed its boundary re-point to the circle, and arrows
-   * inside it are dropped.
+   * The same diagram with each pattern instance collapsed into the node its
+   * SimplifiedView draws: the classes it covers disappear, arrows that
+   * crossed its boundary re-point to the node, and arrows inside it are
+   * dropped.
    */
   private buildSimplifiedDiagram(): {
     classes: UmlClass[];
     relationships: UmlRelationship[];
   } {
-    const circleFqnByClassFqn = new Map<string, string>();
-    const circles: UmlClass[] = [];
+    const nodeFqnByClassFqn = new Map<string, string>();
+    const simplifiedNodes: UmlClass[] = [];
 
     for (const instance of this.patternInstances) {
-      if (instance.simplifiedView !== SimplifiedView.Circle) continue;
+      if (instance.simplifiedView === undefined) continue;
 
-      const circleFqn = `circle:${instance.id}`;
-      circles.push({
-        fqn: circleFqn,
-        name: instance.patternName,
-        kind: 'circle',
-        codeText: `// ${instance.patternName}: ${instance.classFqns.join(', ')}`,
-        members: [],
-        patternInstanceIds: [instance.id],
-      });
+      const node = this.simplifiedViewFactory.create(instance).umlClass();
+      simplifiedNodes.push(node);
       for (const classFqn of instance.classFqns) {
-        if (!circleFqnByClassFqn.has(classFqn)) {
-          circleFqnByClassFqn.set(classFqn, circleFqn);
+        if (!nodeFqnByClassFqn.has(classFqn)) {
+          nodeFqnByClassFqn.set(classFqn, node.fqn);
         }
       }
     }
 
-    if (circles.length === 0) {
+    if (simplifiedNodes.length === 0) {
       return { classes: this.classes, relationships: this.relationships };
     }
 
     const classes = [
       ...this.classes.filter(
-        (umlClass) => !circleFqnByClassFqn.has(umlClass.fqn)
+        (umlClass) => !nodeFqnByClassFqn.has(umlClass.fqn)
       ),
-      ...circles,
+      ...simplifiedNodes,
     ];
 
-    const instanceIdByCircleFqn = new Map(
-      circles.map((circle) => [circle.fqn, circle.patternInstanceIds[0]])
+    const instanceIdByNodeFqn = new Map(
+      simplifiedNodes.map((node) => [node.fqn, node.patternInstanceIds[0]])
     );
     const relationships = new Map<string, UmlRelationship>();
     for (const relationship of this.relationships) {
       const fromFqn =
-        circleFqnByClassFqn.get(relationship.fromFqn) ?? relationship.fromFqn;
+        nodeFqnByClassFqn.get(relationship.fromFqn) ?? relationship.fromFqn;
       const toFqn =
-        circleFqnByClassFqn.get(relationship.toFqn) ?? relationship.toFqn;
+        nodeFqnByClassFqn.get(relationship.toFqn) ?? relationship.toFqn;
       if (fromFqn === toFqn) continue;
 
       const patternInstanceIds = new Set(relationship.patternInstanceIds);
       for (const endpoint of [relationship.fromFqn, relationship.toFqn]) {
-        const circleFqn = circleFqnByClassFqn.get(endpoint);
-        const instanceId = circleFqn
-          ? instanceIdByCircleFqn.get(circleFqn)
+        const nodeFqn = nodeFqnByClassFqn.get(endpoint);
+        const instanceId = nodeFqn
+          ? instanceIdByNodeFqn.get(nodeFqn)
           : undefined;
         if (instanceId) patternInstanceIds.add(instanceId);
       }

@@ -119,6 +119,47 @@ describe('DesignPatternChecker', () => {
     expect(await screen.findByText('noneDetected')).toBeInTheDocument();
   });
 
+  it('hides the view toggle when no pattern instance collapses', async () => {
+    recordRequests();
+    render(<DesignPatternChecker />);
+
+    expect(await screen.findByText('Logger')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'view.simplified' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('switches to the simplified diagram when an instance collapses', async () => {
+    server.use(
+      http.post(URL, () =>
+        HttpResponse.json({
+          ...mockPatternAnalyzerResponse,
+          simplifiedClasses: [
+            {
+              ...mockPatternAnalyzerResponse.classes[0],
+              fqn: 'circle:singleton-0',
+              name: 'Singleton',
+              kind: 'circle',
+              simplifiedView: 'circle',
+              members: [],
+            },
+            mockPatternAnalyzerResponse.classes[1],
+          ],
+          simplifiedRelationships: [],
+        })
+      )
+    );
+    render(<DesignPatternChecker />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'view.simplified' })
+    );
+
+    expect(
+      await screen.findByTestId('class-circle:singleton-0')
+    ).toBeInTheDocument();
+  });
+
   it('shows the reason an analysis failed and can still re-analyze', async () => {
     server.use(
       http.post(URL, () =>

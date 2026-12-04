@@ -71,8 +71,9 @@ const DesignPatternChecker = () => {
   // The simplified diagram only differs when some pattern collapses to a
   // circle; otherwise the toggle would switch between identical views.
   const hasSimplifiedView =
-    data?.simplifiedClasses.some((umlClass) => umlClass.kind === 'circle') ??
-    false;
+    data?.simplifiedClasses.some(
+      (umlClass) => umlClass.simplifiedView !== undefined
+    ) ?? false;
 
   const togglePattern = (patternId: string) => {
     setCheckedPatternIds((checked) =>

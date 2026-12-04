@@ -1,3 +1,8 @@
+import {
+  simplifiedViewSpec,
+  type SimplifiedViewKind,
+} from './simplified-views';
+
 // The patterns a user can choose to analyse.
 export const AVAILABLE_PATTERNS = [{ id: 'singleton', name: 'Singleton' }];
 
@@ -16,6 +21,8 @@ export type UmlClass = {
   name: string;
   // 'circle' marks a collapsed pattern instance in the simplified diagram.
   kind: 'class' | 'interface' | 'enum' | 'circle';
+  // Which simplified view drew this node; only collapsed nodes have one.
+  simplifiedView?: SimplifiedViewKind;
   codeText: string;
   members: UmlMember[];
   patternInstanceIds: string[];
@@ -36,7 +43,7 @@ export type PatternInstance = {
   patternType: string;
   description: string;
   learningInfo: string;
-  simplifiedView?: 'circle';
+  simplifiedView?: SimplifiedViewKind;
   classFqns: string[];
   memberFqns: string[];
 };
@@ -45,7 +52,7 @@ export type PatternAnalyzerResponse = {
   classes: UmlClass[];
   relationships: UmlRelationship[];
   patternInstances: PatternInstance[];
-  // The same diagram with each collapsible pattern instance as one circle.
+  // The same diagram with each collapsible pattern instance as one node.
   simplifiedClasses: UmlClass[];
   simplifiedRelationships: UmlRelationship[];
 };
@@ -86,7 +93,6 @@ export type PatternAnalyzerViewModel = {
 // ----- Diagram measurements, in pixels -----
 
 export const CLASS_WIDTH = 280;
-export const CIRCLE_DIAMETER = 120;
 export const HEADER_HEIGHT = 36;
 export const ROW_HEIGHT = 26;
 const BOX_PADDING = 8;
@@ -175,18 +181,21 @@ function layOutClasses(
   relationships: UmlRelationship[]
 ): ClassBox[] {
   const measurements = new Map(
-    classes.map((umlClass) => [
-      umlClass.fqn,
-      umlClass.kind === 'circle'
-        ? { width: CIRCLE_DIAMETER, height: CIRCLE_DIAMETER }
-        : {
-            width: CLASS_WIDTH,
-            height:
-              HEADER_HEIGHT +
-              Math.max(umlClass.members.length, 1) * ROW_HEIGHT +
-              BOX_PADDING,
-          },
-    ])
+    classes.map((umlClass) => {
+      const spec = simplifiedViewSpec(umlClass.simplifiedView);
+      return [
+        umlClass.fqn,
+        spec
+          ? { width: spec.width, height: spec.height }
+          : {
+              width: CLASS_WIDTH,
+              height:
+                HEADER_HEIGHT +
+                Math.max(umlClass.members.length, 1) * ROW_HEIGHT +
+                BOX_PADDING,
+            },
+      ];
+    })
   );
   const sizeOf = (fqn: string) =>
     measurements.get(fqn) ?? { width: 0, height: 0 };
@@ -207,7 +216,7 @@ function layOutClasses(
   for (const layer of layers) {
     for (const fqn of layer) {
       const column = (offsets.get(fqn) ?? 0) + (widestLayer - 1) / 2;
-      // Narrower nodes (circles) centre themselves in the column's pitch.
+      // Narrower nodes (collapsed views) centre themselves in the pitch.
       const x =
         column * (CLASS_WIDTH + GAP) +
         (CLASS_WIDTH - sizeOf(fqn).width) / 2;
@@ -313,7 +322,8 @@ export function buildPatternAnalyzerViewModel(
   const boxes = layOutClasses(toLayoutInput(classes), relationships);
 
   // The simplified diagram keeps the detailed layout: every surviving box
-  // stays put, and each circle takes the centre of the boxes it replaces.
+  // stays put, and each collapsed node takes the centre of the boxes it
+  // replaces.
   if (simplified) {
     const detailedByFqn = new Map(
       layOutClasses(toLayoutInput(response.classes), response.relationships).map(
@@ -321,7 +331,7 @@ export function buildPatternAnalyzerViewModel(
       )
     );
     for (const box of boxes) {
-      if (box.kind !== 'circle') {
+      if (box.simplifiedView === undefined) {
         const detailed = detailedByFqn.get(box.fqn);
         if (detailed) {
           box.x = detailed.x;
@@ -361,7 +371,7 @@ export function buildPatternAnalyzerViewModel(
     }));
 
   // In the simplified diagram an instance's classes are gone, so fall back to
-  // its circle, which carries the same pattern instance ID.
+  // its collapsed node, which carries the same pattern instance ID.
   const instanceFallbackFqn =
     selectedInstance?.classFqns.find((fqn) => boxesByFqn.has(fqn)) ??
     (selectedInstance &&
