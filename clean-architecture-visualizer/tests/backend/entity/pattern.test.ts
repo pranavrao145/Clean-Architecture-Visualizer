@@ -553,6 +553,24 @@ describe('Pattern candidate identification', () => {
     ).toEqual([['target1', 'adapter1'], ['target3', 'adapter3']]);
   });
 
+  it('lets a node query reference a binding that the same query introduces', () => {
+    const pattern = new TestPattern(definition([
+      {
+        type: 'METHOD',
+        fqn: { bind: 'self' },
+        parameterFqns: { contains: { equalsBinding: 'self' } },
+      },
+    ], []));
+    const graph = new CodebaseASG([
+      { type: 'METHOD', fqn: 'A', name: 'A', parameterFqns: ['A'], returnTypeFqn: 'void', modifiers: [] },
+      { type: 'METHOD', fqn: 'B', name: 'B', parameterFqns: ['A'], returnTypeFqn: 'void', modifiers: [] },
+    ], []);
+
+    expect(pattern.candidateIdentification(graph).map((candidate) =>
+      candidate.getNodes().map((node) => node.fqn)
+    )).toEqual([['A']]);
+  });
+
   it('reports an unbound value reference', () => {
     const pattern = new TestPattern(
       definition(
