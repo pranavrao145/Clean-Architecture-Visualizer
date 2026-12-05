@@ -15,7 +15,9 @@ import type {
   MethodNode,
 } from '../types/codebaseASGNodes.js';
 import type { CodebaseASG } from './CodebaseASG.js';
+import { CommonSimplifiedViewFactory } from './CommonSimplifiedViewFactory.js';
 import type { Pattern } from './Pattern.js';
+import type { SimplifiedInstanceViewFactory } from './SimplifiedInstanceViewFactory.js';
 
 export type PatternMatch = {
   pattern: Pattern;
@@ -65,12 +67,19 @@ export class CodebaseInfoUML {
   private readonly classes: UmlClass[];
   private readonly relationships: UmlRelationship[];
   private readonly patternInstances: PatternInstance[];
+  private readonly simplifiedClasses: UmlClass[];
+  private readonly simplifiedRelationships: UmlRelationship[];
 
   private readonly instanceIdsByElement = new Map<string, string[]>();
   private readonly classNodes: ClassLikeNode[];
   private readonly nodesByFqn: Map<string, CodebaseASGNode>;
 
-  constructor(codebaseAsg: CodebaseASG, patternMatches: PatternMatch[]) {
+  constructor(
+    codebaseAsg: CodebaseASG,
+    patternMatches: PatternMatch[],
+    private readonly simplifiedViewFactory: SimplifiedInstanceViewFactory =
+      new CommonSimplifiedViewFactory()
+  ) {
     const nodes = codebaseAsg.getNodes();
     this.classNodes = nodes.filter(isClassLike);
     this.nodesByFqn = new Map(nodes.map((node) => [node.fqn, node]));
@@ -82,6 +91,10 @@ export class CodebaseInfoUML {
       this.buildClass(node, codebaseAsg.getEdges())
     );
     this.relationships = this.buildRelationships(codebaseAsg.getEdges());
+
+    const simplified = this.buildSimplifiedDiagram();
+    this.simplifiedClasses = simplified.classes;
+    this.simplifiedRelationships = simplified.relationships;
   }
 
   getClasses(): UmlClass[] {
@@ -94,6 +107,14 @@ export class CodebaseInfoUML {
 
   getPatternInstances(): PatternInstance[] {
     return this.patternInstances;
+  }
+
+  getSimplifiedClasses(): UmlClass[] {
+    return this.simplifiedClasses;
+  }
+
+  getSimplifiedRelationships(): UmlRelationship[] {
+    return this.simplifiedRelationships;
   }
 
   private buildPatternInstance(
@@ -120,6 +141,7 @@ export class CodebaseInfoUML {
       patternType: pattern.data.metadata.patternType,
       description: pattern.data.metadata.description,
       learningInfo: pattern.data.metadata.learningInfo,
+      simplifiedView: pattern.data.metadata.simplifiedView,
       classFqns,
       memberFqns,
     };
@@ -269,6 +291,75 @@ export class CodebaseInfoUML {
       toFqn,
       patternInstanceIds: this.instanceIdsOf(id),
     };
+  }
+
+  /**
+   * The same diagram with each pattern instance collapsed into the node its
+   * SimplifiedView draws: the classes it covers disappear, arrows that
+   * crossed its boundary re-point to the node, and arrows inside it are
+   * dropped.
+   */
+  private buildSimplifiedDiagram(): {
+    classes: UmlClass[];
+    relationships: UmlRelationship[];
+  } {
+    const nodeFqnByClassFqn = new Map<string, string>();
+    const simplifiedNodes: UmlClass[] = [];
+
+    for (const instance of this.patternInstances) {
+      if (instance.simplifiedView === undefined) continue;
+
+      const node = this.simplifiedViewFactory.create(instance).umlClass();
+      simplifiedNodes.push(node);
+      for (const classFqn of instance.classFqns) {
+        if (!nodeFqnByClassFqn.has(classFqn)) {
+          nodeFqnByClassFqn.set(classFqn, node.fqn);
+        }
+      }
+    }
+
+    if (simplifiedNodes.length === 0) {
+      return { classes: this.classes, relationships: this.relationships };
+    }
+
+    const classes = [
+      ...this.classes.filter(
+        (umlClass) => !nodeFqnByClassFqn.has(umlClass.fqn)
+      ),
+      ...simplifiedNodes,
+    ];
+
+    const instanceIdByNodeFqn = new Map(
+      simplifiedNodes.map((node) => [node.fqn, node.patternInstanceIds[0]])
+    );
+    const relationships = new Map<string, UmlRelationship>();
+    for (const relationship of this.relationships) {
+      const fromFqn =
+        nodeFqnByClassFqn.get(relationship.fromFqn) ?? relationship.fromFqn;
+      const toFqn =
+        nodeFqnByClassFqn.get(relationship.toFqn) ?? relationship.toFqn;
+      if (fromFqn === toFqn) continue;
+
+      const patternInstanceIds = new Set(relationship.patternInstanceIds);
+      for (const endpoint of [relationship.fromFqn, relationship.toFqn]) {
+        const nodeFqn = nodeFqnByClassFqn.get(endpoint);
+        const instanceId = nodeFqn
+          ? instanceIdByNodeFqn.get(nodeFqn)
+          : undefined;
+        if (instanceId) patternInstanceIds.add(instanceId);
+      }
+
+      const id = `${relationship.kind}:${fromFqn}->${toFqn}`;
+      relationships.set(id, {
+        id,
+        kind: relationship.kind,
+        fromFqn,
+        toFqn,
+        patternInstanceIds: [...patternInstanceIds],
+      });
+    }
+
+    return { classes, relationships: [...relationships.values()] };
   }
 
   private resolveClassFqn(reference: string): string | undefined {

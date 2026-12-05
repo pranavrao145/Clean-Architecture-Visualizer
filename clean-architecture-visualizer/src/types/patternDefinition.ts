@@ -1,6 +1,7 @@
 import type { PatternId } from "../entity/PatternId.js";
 import type { PatternName } from "../entity/PatternName.js";
 import type { PatternType } from "../entity/PatternType.js";
+import type { SimplifiedView } from "../entity/SimplifiedView.js";
 import type { CodebaseASGEdge } from "./codebaseASGEdges.js";
 import type { CodebaseASGNode } from "./codebaseASGNodes.js";
 
@@ -46,6 +47,9 @@ export type PatternDefinition = {
     patternType: PatternType;
     description: string;
     learningInfo: string;
+    // How the pattern's instances appear in the simplified diagram. Absent
+    // means the instance's classes stay expanded.
+    simplifiedView?: SimplifiedView;
   };
   candidateTopologies: CandidateTopology[];
 };

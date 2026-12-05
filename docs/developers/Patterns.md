@@ -218,6 +218,9 @@ registration with the new pattern you are adding.
 1. Add the pattern's metadata and `candidateTopologies` to
    `clean-architecture-visualizer/src/database/patterns.json`. The topology
    describes the CodebaseASG nodes and edges used to identify candidates.
+   Set `"simplifiedView": "circle"` in the metadata if the pattern's
+   instances should collapse in the simplified diagram (see
+   [Simplified Views](#simplified-views)).
 2. Add the pattern's ID, name, and type to the corresponding enums in
    `clean-architecture-visualizer/src/entity/PatternId.ts`,
    `PatternName.ts`, and `PatternType.ts`.
@@ -238,3 +241,58 @@ registration with the new pattern you are adding.
 Keep JSON parsing and metadata validation in `PatternsAccess`; pattern entities
 should implement domain validation rather than depend directly on the JSON
 source.
+
+## Simplified Views
+
+The Design Pattern Checker offers a simplified diagram alongside the detailed
+one. In it, every pattern instance whose metadata sets `simplifiedView`
+collapses into a single node, so a large pattern doesn't sprawl across the
+canvas. The collapse itself is generic: the instance's classes disappear,
+arrows that crossed its boundary re-point to the collapsed node, and arrows
+inside it are dropped. What the node looks like is the pattern's
+`simplifiedView`.
+
+A pattern opts in through its `patterns.json` metadata:
+
+```json
+"simplifiedView": "circle"
+```
+
+`PatternsAccess` validates the value against the `SimplifiedView` enum in
+`clean-architecture-visualizer/src/entity/SimplifiedView.ts` and copies it
+onto each `PatternInstance`. `CodebaseInfoUML.buildSimplifiedDiagram` then
+delegates each opted-in instance to the entity layer's view abstraction:
+
+- `SimplifiedInstanceView` (abstract) receives the `PatternInstance` and
+  returns the `UmlClass` node that stands in for it.
+- `CircleInstanceView` is the concrete view for `SimplifiedView.Circle`; it
+  owns everything circle-specific (the `circle:` fqn prefix, the `circle`
+  kind, the label, and the empty member list).
+- `CommonSimplifiedViewFactory` maps each `SimplifiedView` member to its
+  concrete view, mirroring `CommonPatternFactory`.
+
+On the frontend, the same split keeps drawing concerns out of the layout:
+
+- `frontend/src/lib/simplified-views.ts` holds `SIMPLIFIED_VIEW_SPECS`, one
+  entry per view with its React Flow `nodeType` and pixel size. The
+  view-model reads sizes from here when laying out collapsed nodes.
+- `frontend/src/components/PatternAnalyzer/simplifiedViews/` holds
+  `SIMPLIFIED_VIEW_COMPONENTS`, the React component that draws each view.
+  `UmlDiagram` registers every spec's `nodeType` from this registry.
+- `frontend/src/components/PatternAnalyzer/nodeShared.ts` holds the node
+  data and handle style shared by the class node and every simplified view.
+
+To add a new simplified view:
+
+1. Add a member to `SimplifiedView` in
+   `clean-architecture-visualizer/src/entity/SimplifiedView.ts`.
+2. Create a concrete `SimplifiedInstanceView` subclass (for example
+   `BoxInstanceView`) that builds its `UmlClass`, and register it in
+   `viewRegistry` inside `CommonSimplifiedViewFactory`.
+3. Add a matching `SimplifiedViewKind` and `SIMPLIFIED_VIEW_SPECS` entry in
+   `frontend/src/lib/simplified-views.ts`.
+4. Add a node component under
+   `frontend/src/components/PatternAnalyzer/simplifiedViews/` and register it
+   in `SIMPLIFIED_VIEW_COMPONENTS`.
+5. Set `"simplifiedView"` to the new value in the patterns that should use
+   it.

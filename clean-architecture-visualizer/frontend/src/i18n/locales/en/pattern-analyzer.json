@@ -7,6 +7,11 @@
   "noneDetected": "No patterns detected.",
   "empty": "No classes found in this codebase.",
   "diagramLabel": "UML class diagram",
+  "view": {
+    "label": "Diagram detail",
+    "detailed": "Detailed",
+    "simplified": "Simplified"
+  },
   "legend": {
     "selected": "Selected pattern",
     "unselected": "Other pattern",

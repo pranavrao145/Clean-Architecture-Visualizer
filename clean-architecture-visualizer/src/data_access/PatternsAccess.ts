@@ -4,6 +4,7 @@ import type { PatternFactory } from "../entity/PatternFactory.js";
 import { isPatternId, type PatternId } from "../entity/PatternId.js";
 import { isPatternName } from "../entity/PatternName.js";
 import { isPatternType } from "../entity/PatternType.js";
+import { isSimplifiedView, type SimplifiedView } from "../entity/SimplifiedView.js";
 import type { PatternDefinition } from "../types/patternDefinition.js";
 import type { PatternsAccessInterface } from "./PatternsAccessInterface.js";
 
@@ -13,6 +14,7 @@ type PatternDataDefinition = {
     patternType: string;
     description: string;
     learningInfo: string;
+    simplifiedView?: string;
   };
   candidateTopologies: unknown;
 };
@@ -82,6 +84,15 @@ export class PatternsAccess implements PatternsAccessInterface {
     }
 
     if (
+      definition.metadata.simplifiedView !== undefined &&
+      !isSimplifiedView(definition.metadata.simplifiedView)
+    ) {
+      throw new Error(
+        `Unknown simplified view: ${definition.metadata.simplifiedView}`,
+      );
+    }
+
+    if (
       !Array.isArray(definition.candidateTopologies) ||
       !definition.candidateTopologies.every(
         (topology: unknown) =>
@@ -114,6 +125,9 @@ export class PatternsAccess implements PatternsAccessInterface {
         patternType: definition.metadata.patternType,
         description: definition.metadata.description,
         learningInfo: definition.metadata.learningInfo,
+        simplifiedView: definition.metadata.simplifiedView as
+          | SimplifiedView
+          | undefined,
       },
       candidateTopologies:
         definition.candidateTopologies as PatternDefinition["candidateTopologies"],

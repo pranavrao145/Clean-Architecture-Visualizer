@@ -5,6 +5,8 @@ import { Pattern } from '../../../src/entity/Pattern.js';
 import { PatternId } from '../../../src/entity/PatternId.js';
 import { PatternName } from '../../../src/entity/PatternName.js';
 import { PatternType } from '../../../src/entity/PatternType.js';
+import { SimplifiedView } from '../../../src/entity/SimplifiedView.js';
+import type { SimplifiedInstanceViewFactory } from '../../../src/entity/SimplifiedInstanceViewFactory.js';
 import { makeSingletonASG } from '../fixtures/singleton-asg.js';
 
 class TestPattern extends Pattern {
@@ -20,6 +22,19 @@ const pattern = new TestPattern({
     patternType: PatternType.DesignPattern,
     description: 'What it is',
     learningInfo: 'When to use it',
+  },
+  candidateTopology: { nodes: [], edges: [] },
+});
+
+// The same pattern, but its instances ask for the circle simplified view.
+const circlePattern = new TestPattern({
+  id: PatternId.Singleton,
+  metadata: {
+    patternName: PatternName.Singleton,
+    patternType: PatternType.DesignPattern,
+    description: 'What it is',
+    learningInfo: 'When to use it',
+    simplifiedView: SimplifiedView.Circle,
   },
   candidateTopology: { nodes: [], edges: [] },
 });
@@ -201,5 +216,121 @@ describe('CodebaseInfoUML', () => {
         memberFqns: ['app.Logger.instance', 'app.Logger.getInstance()'],
       },
     ]);
+  });
+
+  it('keeps the detailed diagram when no instance declares a simplified view', () => {
+    const uml = new CodebaseInfoUML(makeSingletonASG(), [
+      { pattern, candidateAsg: singletonCandidate() },
+    ]);
+
+    expect(uml.getSimplifiedClasses()).toEqual(uml.getClasses());
+    expect(uml.getSimplifiedRelationships()).toEqual(
+      uml.getRelationships()
+    );
+  });
+
+  it('collapses an opted-in instance and re-points crossing arrows', () => {
+    const uml = new CodebaseInfoUML(makeSingletonASG(), [
+      { pattern: circlePattern, candidateAsg: singletonCandidate() },
+    ]);
+
+    const circle = uml
+      .getSimplifiedClasses()
+      .find((c) => c.simplifiedView === SimplifiedView.Circle);
+    expect(circle).toMatchObject({
+      fqn: 'circle:singleton-0',
+      name: 'Singleton',
+      kind: 'circle',
+      patternInstanceIds: ['singleton-0'],
+    });
+    expect(
+      uml.getSimplifiedClasses().map((c) => c.fqn)
+    ).not.toContain('app.Logger');
+    expect(uml.getSimplifiedRelationships().map((r) => r.id)).toEqual([
+      'association:app.Report->circle:singleton-0',
+      'implements:app.Report->app.Printable',
+    ]);
+    // The re-pointed arrow inherits the collapsed node's instance.
+    expect(uml.getSimplifiedRelationships()[0].patternInstanceIds).toEqual([
+      'singleton-0',
+    ]);
+  });
+
+  it('drops arrows inside a collapsed instance', () => {
+    const classNode = (fqn: string) => ({
+      type: 'CLASS' as const,
+      fqn,
+      name: fqn.split('.').pop() as string,
+      packageName: fqn.split('.').slice(0, -1).join('.'),
+      modifiers: [],
+    });
+    const fieldNode = (fqn: string, typeFqn: string) => ({
+      type: 'FIELD' as const,
+      fqn,
+      name: fqn.split('.').pop() as string,
+      typeFqn,
+      modifiers: [],
+    });
+    const hasField = (ownerFqn: string, fieldFqn: string) => ({
+      type: 'HAS_FIELD' as const,
+      ownerFqn,
+      fieldFqn,
+    });
+    const asg = new CodebaseASG(
+      [
+        classNode('a.A'),
+        classNode('a.B'),
+        classNode('a.C'),
+        fieldNode('a.A.b', 'a.B'),
+        fieldNode('a.C.c', 'a.A'),
+      ],
+      [hasField('a.A', 'a.A.b'), hasField('a.C', 'a.C.c')]
+    );
+    const uml = new CodebaseInfoUML(asg, [
+      {
+        pattern: circlePattern,
+        candidateAsg: new CodebaseASG(
+          [classNode('a.A'), classNode('a.B')],
+          []
+        ),
+      },
+    ]);
+
+    expect(uml.getSimplifiedClasses().map((c) => c.fqn)).toEqual([
+      'a.C',
+      'circle:singleton-0',
+    ]);
+    expect(uml.getSimplifiedRelationships().map((r) => r.id)).toEqual([
+      'association:a.C->circle:singleton-0',
+    ]);
+  });
+
+  it('builds collapsed nodes through the injected simplified view factory', () => {
+    const factory: SimplifiedInstanceViewFactory = {
+      create: (instance) => ({
+        view: SimplifiedView.Circle,
+        umlClass: () => ({
+          fqn: `custom:${instance.id}`,
+          name: 'Custom',
+          kind: 'class',
+          simplifiedView: SimplifiedView.Circle,
+          codeText: '',
+          members: [],
+          patternInstanceIds: [instance.id],
+        }),
+      }),
+    };
+    const uml = new CodebaseInfoUML(
+      makeSingletonASG(),
+      [{ pattern: circlePattern, candidateAsg: singletonCandidate() }],
+      factory
+    );
+
+    expect(uml.getSimplifiedClasses().map((c) => c.fqn)).toContain(
+      'custom:singleton-0'
+    );
+    expect(uml.getSimplifiedRelationships().map((r) => r.id)).toContain(
+      'association:app.Report->custom:singleton-0'
+    );
   });
 });

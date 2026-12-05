@@ -117,8 +117,11 @@ const LearnTab = ({ viewModel }: { viewModel: PatternAnalyzerViewModel }) => {
 
 export const CodeLearnPanel = ({
   viewModel,
+  learnViewModel = viewModel,
 }: {
   viewModel: PatternAnalyzerViewModel;
+  // The detailed diagram's View Model, for explaining collapsed circles.
+  learnViewModel?: PatternAnalyzerViewModel;
 }) => {
   const { t } = useTranslation('patternAnalyzer');
   const [tab, setTab] = useState<'code' | 'learn'>('code');
@@ -143,7 +146,7 @@ export const CodeLearnPanel = ({
         {tab === 'code' ? (
           <CodeTab selectedClass={viewModel.selectedClass} />
         ) : (
-          <LearnTab viewModel={viewModel} />
+          <LearnTab viewModel={learnViewModel} />
         )}
       </Box>
     </>

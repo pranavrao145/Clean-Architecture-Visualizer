@@ -16,29 +16,24 @@ import 'reactflow/dist/style.css';
 import {
   arrowEndpoints,
   CLASS_WIDTH,
-  type ClassBox,
   HEADER_HEIGHT,
   HIGHLIGHT_COLORS,
   type PatternAnalyzerViewModel,
   type RelationshipArrow,
   ROW_HEIGHT,
 } from '../../lib/pattern-analyzer-view-model';
+import {
+  SIMPLIFIED_VIEW_SPECS,
+  type SimplifiedViewKind,
+} from '../../lib/simplified-views';
+import {
+  type ClassNodeData,
+  hiddenHandleStyle,
+  type SelectElement,
+} from './nodeShared';
+import { SIMPLIFIED_VIEW_COMPONENTS } from './simplifiedViews';
 
-/**
- * Called with the clicked class, and the pattern instances of what was clicked.
- * A click on a plain member gives no instances, so the pattern stays selected.
- */
-export type SelectElement = (classFqn: string, instanceIds: string[]) => void;
-
-type ClassNodeData = {
-  box: ClassBox;
-  isSelected: boolean;
-  onSelect: SelectElement;
-};
-
-// React Flow only draws an edge between handles. Arrows work out their own ends
-// (see ArrowEdge), so these only need to exist, and stay out of sight.
-const hiddenHandleStyle = { opacity: 0, pointerEvents: 'none' } as const;
+export type { SelectElement };
 
 const ClassNode = ({ data }: NodeProps<ClassNodeData>) => {
   const { box, isSelected, onSelect } = data;
@@ -191,7 +186,21 @@ const ArrowEdge = ({
 };
 
 // Kept outside the component, as React Flow asks, so they don't remount boxes.
-const nodeTypes = { umlClass: ClassNode };
+// Each simplified view registers the node type its spec names.
+const nodeTypes = {
+  umlClass: ClassNode,
+  ...Object.fromEntries(
+    (
+      Object.entries(SIMPLIFIED_VIEW_COMPONENTS) as [
+        SimplifiedViewKind,
+        (typeof SIMPLIFIED_VIEW_COMPONENTS)[SimplifiedViewKind],
+      ][]
+    ).map(([kind, component]) => [
+      SIMPLIFIED_VIEW_SPECS[kind].nodeType,
+      component,
+    ])
+  ),
+};
 const edgeTypes = { umlArrow: ArrowEdge };
 
 const ArrowMarkers = () => (
@@ -250,9 +259,11 @@ export const UmlDiagram = ({ viewModel, onSelect }: UmlDiagramProps) => {
           ? { ...node, data }
           : {
               id: box.fqn,
-              type: 'umlClass',
+              type: box.simplifiedView
+                ? SIMPLIFIED_VIEW_SPECS[box.simplifiedView].nodeType
+                : 'umlClass',
               position: { x: box.x, y: box.y },
-              width: CLASS_WIDTH,
+              width: box.width,
               height: box.height,
               data,
             };

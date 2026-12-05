@@ -1,8 +1,7 @@
 import type { PatternAnalyzerResponse } from '../../lib/pattern-analyzer-view-model';
 
 // A singleton `Logger`, plus a `Report` class that holds one.
-export const mockPatternAnalyzerResponse: PatternAnalyzerResponse = {
-  classes: [
+const classes: PatternAnalyzerResponse['classes'] = [
     {
       fqn: 'app.Logger',
       name: 'Logger',
@@ -49,26 +48,36 @@ export const mockPatternAnalyzerResponse: PatternAnalyzerResponse = {
         },
       ],
     },
-  ],
-  relationships: [
-    {
-      id: 'association:app.Report->app.Logger',
-      kind: 'association',
-      fromFqn: 'app.Report',
-      toFqn: 'app.Logger',
-      patternInstanceIds: [],
-    },
-  ],
-  patternInstances: [
-    {
-      id: 'singleton-0',
-      patternId: 'singleton',
-      patternName: 'Singleton',
-      patternType: 'Design Pattern',
-      description: 'Ensures a class has only one instance.',
-      learningInfo: 'Use it when exactly one object must coordinate the rest.',
-      classFqns: ['app.Logger'],
-      memberFqns: ['app.Logger.instance', 'app.Logger.getInstance()'],
-    },
-  ],
+];
+
+const relationships: PatternAnalyzerResponse['relationships'] = [
+  {
+    id: 'association:app.Report->app.Logger',
+    kind: 'association',
+    fromFqn: 'app.Report',
+    toFqn: 'app.Logger',
+    patternInstanceIds: [],
+  },
+];
+
+const patternInstances: PatternAnalyzerResponse['patternInstances'] = [
+  {
+    id: 'singleton-0',
+    patternId: 'singleton',
+    patternName: 'Singleton',
+    patternType: 'Design Pattern',
+    description: 'Ensures a class has only one instance.',
+    learningInfo: 'Use it when exactly one object must coordinate the rest.',
+    classFqns: ['app.Logger'],
+    memberFqns: ['app.Logger.instance', 'app.Logger.getInstance()'],
+  },
+];
+
+// Singleton instances aren't collapsed, so the simplified diagram matches.
+export const mockPatternAnalyzerResponse: PatternAnalyzerResponse = {
+  classes,
+  relationships,
+  patternInstances,
+  simplifiedClasses: classes,
+  simplifiedRelationships: relationships,
 };
