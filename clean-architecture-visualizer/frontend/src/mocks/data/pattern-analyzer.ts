@@ -1,4 +1,4 @@
-import type { PatternAnalyzerResponse } from '../../lib/pattern-analyzer-view-model';
+import type { PatternAnalyzerResponse } from '../../lib/pattern-diagram';
 
 // A singleton `Logger`, plus a `Report` class that holds one.
 const classes: PatternAnalyzerResponse['classes'] = [

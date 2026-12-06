@@ -18,10 +18,10 @@ import {
   CLASS_WIDTH,
   HEADER_HEIGHT,
   HIGHLIGHT_COLORS,
-  type PatternAnalyzerViewModel,
+  type PatternDiagram,
   type RelationshipArrow,
   ROW_HEIGHT,
-} from '../../lib/pattern-analyzer-view-model';
+} from '../../lib/pattern-diagram';
 import {
   SIMPLIFIED_VIEW_SPECS,
   type SimplifiedViewKind,
@@ -233,17 +233,17 @@ const ArrowMarkers = () => (
 );
 
 type UmlDiagramProps = {
-  viewModel: PatternAnalyzerViewModel;
+  diagram: PatternDiagram;
   onSelect: SelectElement;
 };
 
 /** A class diagram whose boxes can be dragged, and which can pan and zoom. */
-export const UmlDiagram = ({ viewModel, onSelect }: UmlDiagramProps) => {
+export const UmlDiagram = ({ diagram, onSelect }: UmlDiagramProps) => {
   const { t } = useTranslation('patternAnalyzer');
-  const { classes, arrows, selectedClass } = viewModel;
+  const { classes, arrows, selectedClass } = diagram;
   const [nodes, setNodes, onNodesChange] = useNodesState<ClassNodeData>([]);
 
-  // Selecting or re-analyzing rebuilds the View Model. Classes already on the
+  // Selecting or re-analyzing rebuilds the diagram. Classes already on the
   // diagram stay where the user dragged them; only new ones take their layout.
   useEffect(() => {
     setNodes((current) => {

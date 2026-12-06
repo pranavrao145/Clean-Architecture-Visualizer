@@ -5,8 +5,8 @@ import {
   type ClassBox,
   HIGHLIGHT_COLORS,
   type HighlightTone,
-  type PatternAnalyzerViewModel,
-} from '../../lib/pattern-analyzer-view-model';
+  type PatternDiagram,
+} from '../../lib/pattern-diagram';
 
 const CodeLine = ({
   text,
@@ -62,9 +62,9 @@ const CodeTab = ({ selectedClass }: { selectedClass?: ClassBox }) => {
   );
 };
 
-const LearnTab = ({ viewModel }: { viewModel: PatternAnalyzerViewModel }) => {
+const LearnTab = ({ diagram }: { diagram: PatternDiagram }) => {
   const { t } = useTranslation('patternAnalyzer');
-  const { selectedInstance, classes } = viewModel;
+  const { selectedInstance, classes } = diagram;
 
   if (!selectedInstance) {
     return <Typography>{t('learn.selectPattern')}</Typography>;
@@ -116,12 +116,12 @@ const LearnTab = ({ viewModel }: { viewModel: PatternAnalyzerViewModel }) => {
 };
 
 export const CodeLearnPanel = ({
-  viewModel,
-  learnViewModel = viewModel,
+  diagram,
+  detailedDiagram = diagram,
 }: {
-  viewModel: PatternAnalyzerViewModel;
-  // The detailed diagram's View Model, for explaining collapsed circles.
-  learnViewModel?: PatternAnalyzerViewModel;
+  diagram: PatternDiagram;
+  // The detailed diagram, for explaining collapsed circles.
+  detailedDiagram?: PatternDiagram;
 }) => {
   const { t } = useTranslation('patternAnalyzer');
   const [tab, setTab] = useState<'code' | 'learn'>('code');
@@ -144,9 +144,9 @@ export const CodeLearnPanel = ({
       </Tabs>
       <Box sx={{ p: 2, overflow: 'auto', flex: 1 }}>
         {tab === 'code' ? (
-          <CodeTab selectedClass={viewModel.selectedClass} />
+          <CodeTab selectedClass={diagram.selectedClass} />
         ) : (
-          <LearnTab viewModel={learnViewModel} />
+          <LearnTab diagram={detailedDiagram} />
         )}
       </Box>
     </>

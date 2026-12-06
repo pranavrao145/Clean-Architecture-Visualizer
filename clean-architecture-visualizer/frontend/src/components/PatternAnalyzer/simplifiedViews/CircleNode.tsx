@@ -1,6 +1,6 @@
 import { Box } from '@mui/material';
 import { Handle, type NodeProps, Position } from 'reactflow';
-import { HIGHLIGHT_COLORS } from '../../../lib/pattern-analyzer-view-model';
+import { HIGHLIGHT_COLORS } from '../../../lib/pattern-diagram';
 import { SIMPLIFIED_VIEW_SPECS } from '../../../lib/simplified-views';
 import { type ClassNodeData, hiddenHandleStyle } from '../nodeShared';
 

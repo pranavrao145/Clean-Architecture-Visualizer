@@ -22,10 +22,10 @@ import {
 } from '../components/PatternAnalyzer/UmlDiagram';
 import {
   AVAILABLE_PATTERNS,
-  buildPatternAnalyzerViewModel,
+  buildPatternDiagram,
   HIGHLIGHT_COLORS,
   type HighlightTone,
-} from '../lib/pattern-analyzer-view-model';
+} from '../lib/pattern-diagram';
 
 const LEGEND_TONES: HighlightTone[] = ['selected', 'unselected', 'antiPattern'];
 
@@ -47,10 +47,10 @@ const DesignPatternChecker = () => {
     usePatternAnalyzer(checkedPatternIds);
   const noPatternChecked = checkedPatternIds.length === 0;
 
-  const viewModel = useMemo(
+  const diagram = useMemo(
     () =>
       data &&
-      buildPatternAnalyzerViewModel(
+      buildPatternDiagram(
         data,
         selectedInstanceId,
         selectedClassFqn,
@@ -61,10 +61,10 @@ const DesignPatternChecker = () => {
 
   // The Learn tab always explains the detailed diagram, even while the
   // simplified one is on screen.
-  const learnViewModel = useMemo(
+  const detailedDiagram = useMemo(
     () =>
       data &&
-      buildPatternAnalyzerViewModel(data, selectedInstanceId, selectedClassFqn),
+      buildPatternDiagram(data, selectedInstanceId, selectedClassFqn),
     [data, selectedInstanceId, selectedClassFqn]
   );
 
@@ -133,7 +133,7 @@ const DesignPatternChecker = () => {
         </Button>
         {isFetching && <CircularProgress size={20} />}
 
-        {viewModel && hasSimplifiedView && (
+        {diagram && hasSimplifiedView && (
           <ToggleButtonGroup
             size="small"
             exclusive
@@ -150,7 +150,7 @@ const DesignPatternChecker = () => {
           </ToggleButtonGroup>
         )}
 
-        {viewModel && (
+        {diagram && (
           <Stack
             direction="row"
             spacing={1}
@@ -158,12 +158,12 @@ const DesignPatternChecker = () => {
             sx={{ alignItems: 'center', flexWrap: 'wrap' }}
           >
             <Typography variant="body2">
-              {viewModel.patternInstances.length > 0
+              {diagram.patternInstances.length > 0
                 ? t('detected')
                 : t('noneDetected')}
             </Typography>
-            {viewModel.patternInstances.map((instance) => {
-              const isSelected = instance.id === viewModel.selectedInstance?.id;
+            {diagram.patternInstances.map((instance) => {
+              const isSelected = instance.id === diagram.selectedInstance?.id;
               return (
                 <Chip
                   key={instance.id}
@@ -221,7 +221,7 @@ const DesignPatternChecker = () => {
         </Alert>
       )}
 
-      {viewModel && (
+      {diagram && (
         <Box
           sx={{
             display: 'flex',
@@ -234,7 +234,7 @@ const DesignPatternChecker = () => {
           }}
         >
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <UmlDiagram viewModel={viewModel} onSelect={selectElement} />
+            <UmlDiagram diagram={diagram} onSelect={selectElement} />
           </Box>
           <Box
             sx={{
@@ -246,7 +246,7 @@ const DesignPatternChecker = () => {
               borderColor: 'text.primary',
             }}
           >
-            <CodeLearnPanel viewModel={viewModel} learnViewModel={learnViewModel} />
+            <CodeLearnPanel diagram={diagram} detailedDiagram={detailedDiagram} />
           </Box>
         </Box>
       )}
