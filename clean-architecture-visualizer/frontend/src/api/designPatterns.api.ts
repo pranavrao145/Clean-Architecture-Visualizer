@@ -1,4 +1,4 @@
-import type { PatternAnalyzerResponse } from '../lib/pattern-analyzer-view-model';
+import type { PatternAnalyzerResponse } from '../lib/pattern-diagram';
 import apiClient from './apiClient';
 
 export const analyzePatterns = async (

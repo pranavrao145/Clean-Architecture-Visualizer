@@ -85,7 +85,7 @@ export type ClassBox = Omit<UmlClass, 'members'> & {
 
 export type RelationshipArrow = UmlRelationship & { tone: HighlightTone };
 
-export type PatternAnalyzerViewModel = {
+export type PatternDiagram = {
   classes: ClassBox[];
   arrows: RelationshipArrow[];
   patternInstances: PatternInstance[];
@@ -282,12 +282,12 @@ export function arrowEndpoints(from: Rectangle, to: Rectangle) {
 // element, and works out where it goes.
 // A selection can disappear after a re-analyze, so each one falls back to a
 // sensible default: the first detected instance, then its first class.
-export function buildPatternAnalyzerViewModel(
+export function buildPatternDiagram(
   response: PatternAnalyzerResponse,
   selectedInstanceId?: string,
   selectedClassFqn?: string,
   simplified = false
-): PatternAnalyzerViewModel {
+): PatternDiagram {
   const classes = simplified
     ? response.simplifiedClasses
     : response.classes;

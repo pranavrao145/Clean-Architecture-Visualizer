@@ -232,7 +232,7 @@ registration with the new pattern you are adding.
    `clean-architecture-visualizer/src/entity/CommonPatternFactory.ts` so the
    runtime factory can construct it for its `PatternId`.
 5. Add the pattern to `AVAILABLE_PATTERNS` in
-   `clean-architecture-visualizer/frontend/src/lib/pattern-analyzer-view-model.ts`
+   `clean-architecture-visualizer/frontend/src/lib/pattern-diagram.ts`
    so users can choose it on the Design Pattern Checker page.
 6. Add or update tests and run the relevant backend test suite. Verify both
    candidate identification from the JSON topology and candidate verification
@@ -275,7 +275,7 @@ On the frontend, the same split keeps drawing concerns out of the layout:
 
 - `frontend/src/lib/simplified-views.ts` holds `SIMPLIFIED_VIEW_SPECS`, one
   entry per view with its React Flow `nodeType` and pixel size. The
-  view-model reads sizes from here when laying out collapsed nodes.
+  pattern diagram reads sizes from here when laying out collapsed nodes.
 - `frontend/src/components/PatternAnalyzer/simplifiedViews/` holds
   `SIMPLIFIED_VIEW_COMPONENTS`, the React component that draws each view.
   `UmlDiagram` registers every spec's `nodeType` from this registry.

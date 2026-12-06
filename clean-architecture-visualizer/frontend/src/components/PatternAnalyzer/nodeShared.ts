@@ -1,4 +1,4 @@
-import type { ClassBox } from '../../lib/pattern-analyzer-view-model';
+import type { ClassBox } from '../../lib/pattern-diagram';
 
 /**
  * Called with the clicked class, and the pattern instances of what was clicked.

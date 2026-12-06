@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   arrowEndpoints,
-  buildPatternAnalyzerViewModel,
+  buildPatternDiagram,
   type PatternAnalyzerResponse,
-} from '@/lib/pattern-analyzer-view-model';
+} from '@/lib/pattern-diagram';
 import { mockPatternAnalyzerResponse } from '@/mocks/data/pattern-analyzer';
 
 const instance = mockPatternAnalyzerResponse.patternInstances[0];
@@ -29,22 +29,22 @@ const twoInstances: PatternAnalyzerResponse = {
   ],
 };
 
-describe('buildPatternAnalyzerViewModel', () => {
+describe('buildPatternDiagram', () => {
   it('selects the first instance and its first class by default', () => {
-    const viewModel = buildPatternAnalyzerViewModel(twoInstances);
+    const diagram = buildPatternDiagram(twoInstances);
 
-    expect(viewModel.selectedInstance?.id).toBe('a');
-    expect(viewModel.selectedClass?.fqn).toBe('app.Logger');
+    expect(diagram.selectedInstance?.id).toBe('a');
+    expect(diagram.selectedClass?.fqn).toBe('app.Logger');
   });
 
   it('colours the selected instance dark and the others light', () => {
-    const { classes } = buildPatternAnalyzerViewModel(twoInstances, 'b');
+    const { classes } = buildPatternDiagram(twoInstances, 'b');
 
     expect(classes.map((box) => box.tone)).toEqual(['unselected', 'selected']);
   });
 
   it('leaves elements outside any pattern uncoloured', () => {
-    const { classes, arrows } = buildPatternAnalyzerViewModel(
+    const { classes, arrows } = buildPatternDiagram(
       mockPatternAnalyzerResponse
     );
 
@@ -58,7 +58,7 @@ describe('buildPatternAnalyzerViewModel', () => {
   });
 
   it('colours an anti-pattern red even when it is selected', () => {
-    const { classes } = buildPatternAnalyzerViewModel({
+    const { classes } = buildPatternDiagram({
       ...twoInstances,
       patternInstances: [
         { ...twoInstances.patternInstances[0], patternType: 'Anti-Pattern' },
@@ -70,41 +70,41 @@ describe('buildPatternAnalyzerViewModel', () => {
   });
 
   it('falls back to the defaults when a selection no longer exists', () => {
-    const viewModel = buildPatternAnalyzerViewModel(
+    const diagram = buildPatternDiagram(
       twoInstances,
       'gone',
       'app.Gone'
     );
 
-    expect(viewModel.selectedInstance?.id).toBe('a');
-    expect(viewModel.selectedClass?.fqn).toBe('app.Logger');
+    expect(diagram.selectedInstance?.id).toBe('a');
+    expect(diagram.selectedClass?.fqn).toBe('app.Logger');
   });
 
   it('keeps a selected class that is outside the selected pattern', () => {
-    const viewModel = buildPatternAnalyzerViewModel(
+    const diagram = buildPatternDiagram(
       twoInstances,
       'a',
       'app.Report'
     );
 
-    expect(viewModel.selectedClass?.fqn).toBe('app.Report');
+    expect(diagram.selectedClass?.fqn).toBe('app.Report');
   });
 
   it('handles an empty codebase', () => {
-    const viewModel = buildPatternAnalyzerViewModel({
+    const diagram = buildPatternDiagram({
       classes: [],
       relationships: [],
       patternInstances: [],
     });
 
-    expect(viewModel.classes).toEqual([]);
-    expect(viewModel.selectedInstance).toBeUndefined();
-    expect(viewModel.selectedClass).toBeUndefined();
+    expect(diagram.classes).toEqual([]);
+    expect(diagram.selectedInstance).toBeUndefined();
+    expect(diagram.selectedClass).toBeUndefined();
   });
 
   it('gives no two classes the same place in the diagram', () => {
     const umlClass = mockPatternAnalyzerResponse.classes[0];
-    const { classes } = buildPatternAnalyzerViewModel({
+    const { classes } = buildPatternDiagram({
       classes: ['A', 'B', 'C', 'D', 'E'].map((fqn) => ({ ...umlClass, fqn })),
       relationships: [],
       patternInstances: [],
@@ -115,7 +115,7 @@ describe('buildPatternAnalyzerViewModel', () => {
   });
 
   it('places a class above the classes that depend on it', () => {
-    const { classes } = buildPatternAnalyzerViewModel(
+    const { classes } = buildPatternDiagram(
       mockPatternAnalyzerResponse
     );
     const [logger, report] = classes;
@@ -132,7 +132,7 @@ describe('buildPatternAnalyzerViewModel', () => {
       toFqn,
       patternInstanceIds: [],
     });
-    const { classes } = buildPatternAnalyzerViewModel({
+    const { classes } = buildPatternDiagram({
       classes: [a, b],
       relationships: [link(a.fqn, b.fqn), link(b.fqn, a.fqn)],
       patternInstances: [],
@@ -152,7 +152,7 @@ describe('buildPatternAnalyzerViewModel', () => {
       patternInstanceIds: [],
     });
     // Listed so that keeping this order would make the two arrows cross.
-    const { classes } = buildPatternAnalyzerViewModel({
+    const { classes } = buildPatternDiagram({
       classes: ['Top1', 'Top2', 'Low1', 'Low2'].map(toClass),
       relationships: [link('Low1', 'Top2'), link('Low2', 'Top1')],
       patternInstances: [],
@@ -169,7 +169,7 @@ describe('buildPatternAnalyzerViewModel', () => {
       ...umlClass,
       fqn: `app.Unlinked${index}`,
     }));
-    const { classes } = buildPatternAnalyzerViewModel({
+    const { classes } = buildPatternDiagram({
       ...mockPatternAnalyzerResponse,
       classes: [...mockPatternAnalyzerResponse.classes, ...unlinked],
     });
@@ -180,7 +180,7 @@ describe('buildPatternAnalyzerViewModel', () => {
   });
 
   it('drops arrows to classes that are not on the diagram', () => {
-    const { arrows } = buildPatternAnalyzerViewModel({
+    const { arrows } = buildPatternDiagram({
       ...mockPatternAnalyzerResponse,
       classes: [mockPatternAnalyzerResponse.classes[0]],
     });
@@ -228,7 +228,7 @@ describe('simplified view', () => {
   };
 
   it('sizes a collapsed node from its simplified view spec', () => {
-    const { classes } = buildPatternAnalyzerViewModel(
+    const { classes } = buildPatternDiagram(
       simplifiedResponse,
       undefined,
       undefined,
@@ -241,8 +241,8 @@ describe('simplified view', () => {
   });
 
   it('keeps surviving boxes where the detailed layout put them', () => {
-    const detailed = buildPatternAnalyzerViewModel(simplifiedResponse);
-    const simplified = buildPatternAnalyzerViewModel(
+    const detailed = buildPatternDiagram(simplifiedResponse);
+    const simplified = buildPatternDiagram(
       simplifiedResponse,
       undefined,
       undefined,
@@ -256,8 +256,8 @@ describe('simplified view', () => {
   });
 
   it('centres a collapsed node on the classes it replaces', () => {
-    const detailed = buildPatternAnalyzerViewModel(simplifiedResponse);
-    const simplified = buildPatternAnalyzerViewModel(
+    const detailed = buildPatternDiagram(simplifiedResponse);
+    const simplified = buildPatternDiagram(
       simplifiedResponse,
       undefined,
       undefined,
