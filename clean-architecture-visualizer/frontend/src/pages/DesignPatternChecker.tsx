@@ -39,7 +39,10 @@ const DesignPatternChecker = () => {
   const [checkedPatternIds, setCheckedPatternIds] = useState(
     AVAILABLE_PATTERNS.map((pattern) => pattern.id)
   );
-  const [selectedInstanceId, setSelectedInstanceId] = useState<string>();
+  // undefined selects the first instance; null selects none.
+  const [selectedInstanceId, setSelectedInstanceId] = useState<
+    string | null
+  >();
   const [selectedClassFqn, setSelectedClassFqn] = useState<string>();
   const [simplified, setSimplified] = useState(false);
 
@@ -89,10 +92,17 @@ const DesignPatternChecker = () => {
     setSelectedClassFqn(classFqn);
   };
 
-  // Clicking a part of a pattern selects that pattern, and the class around it.
+  // Clicking an element selects its class and one of its patterns, so the
+  // Learn tab always explains what was clicked. The current pattern stays
+  // selected if the element takes part in it; an element in no pattern
+  // clears the selection rather than leaving the previous one showing.
   const selectElement = useCallback<SelectElement>((classFqn, instanceIds) => {
     setSelectedClassFqn(classFqn);
-    if (instanceIds.length > 0) setSelectedInstanceId(instanceIds[0]);
+    setSelectedInstanceId((current) =>
+      current && instanceIds.includes(current)
+        ? current
+        : (instanceIds[0] ?? null)
+    );
   }, []);
 
   return (

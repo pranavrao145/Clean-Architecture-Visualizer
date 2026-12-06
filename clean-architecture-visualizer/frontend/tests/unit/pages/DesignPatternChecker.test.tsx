@@ -134,6 +134,24 @@ describe('DesignPatternChecker', () => {
     ).toBeInTheDocument();
   });
 
+  it('updates the Learn tab when another class is clicked', async () => {
+    render(<DesignPatternChecker />);
+    await screen.findByText('Logger');
+    fireEvent.click(screen.getByRole('tab', { name: 'tabs.learn' }));
+    expect(screen.getByText('Singleton?')).toBeInTheDocument();
+
+    // Report takes part in no pattern, so Singleton must not stay explained.
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }));
+
+    expect(screen.queryByText('Singleton?')).not.toBeInTheDocument();
+    expect(screen.getByText('learn.notInPattern')).toBeInTheDocument();
+
+    // A plain member of a pattern class selects its class's pattern again.
+    fireEvent.click(screen.getByRole('button', { name: '+ log(String): void' }));
+
+    expect(screen.getByText('Singleton?')).toBeInTheDocument();
+  });
+
   it('labels a detected anti-pattern in red instead of green', async () => {
     const [singleton] = mockPatternAnalyzerResponse.patternInstances;
     server.use(

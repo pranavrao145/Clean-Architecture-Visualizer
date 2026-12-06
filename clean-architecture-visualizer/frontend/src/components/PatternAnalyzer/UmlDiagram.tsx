@@ -99,7 +99,14 @@ const ClassNode = ({ data }: NodeProps<ClassNodeData>) => {
           key={member.fqn}
           title={member.umlText}
           data-tone={member.tone}
-          onClick={() => onSelect(box.fqn, member.patternInstanceIds)}
+          onClick={() =>
+            onSelect(
+              box.fqn,
+              member.patternInstanceIds.length > 0
+                ? member.patternInstanceIds
+                : box.patternInstanceIds
+            )
+          }
           sx={{
             all: 'unset',
             display: 'block',

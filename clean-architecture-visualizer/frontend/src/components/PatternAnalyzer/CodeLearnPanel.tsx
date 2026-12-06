@@ -63,12 +63,25 @@ const CodeTab = ({ selectedClass }: { selectedClass?: ClassBox }) => {
   );
 };
 
-const LearnTab = ({ diagram }: { diagram: PatternDiagram }) => {
+const LearnTab = ({
+  diagram,
+  selectedClass,
+}: {
+  diagram: PatternDiagram;
+  // The class clicked on the diagram on screen, which may be simplified.
+  selectedClass?: ClassBox;
+}) => {
   const { t } = useTranslation('patternAnalyzer');
   const { selectedInstance, classes } = diagram;
 
   if (!selectedInstance) {
-    return <Typography>{t('learn.selectPattern')}</Typography>;
+    return (
+      <Typography>
+        {selectedClass
+          ? t('learn.notInPattern', { name: selectedClass.name })
+          : t('learn.selectPattern')}
+      </Typography>
+    );
   }
 
   // The selected instance's own classes and members, shown as a worked example.
@@ -147,7 +160,10 @@ export const CodeLearnPanel = ({
         {tab === 'code' ? (
           <CodeTab selectedClass={diagram.selectedClass} />
         ) : (
-          <LearnTab diagram={detailedDiagram} />
+          <LearnTab
+            diagram={detailedDiagram}
+            selectedClass={diagram.selectedClass}
+          />
         )}
       </Box>
     </>

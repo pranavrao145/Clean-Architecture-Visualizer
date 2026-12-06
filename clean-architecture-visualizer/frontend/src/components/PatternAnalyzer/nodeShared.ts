@@ -2,7 +2,8 @@ import type { ClassBox } from '../../lib/pattern-diagram';
 
 /**
  * Called with the clicked class, and the pattern instances of what was clicked.
- * A click on a plain member gives no instances, so the pattern stays selected.
+ * A click on a plain member gives its class's instances instead, so an empty
+ * list means the class takes part in no pattern.
  */
 export type SelectElement = (classFqn: string, instanceIds: string[]) => void;
 
