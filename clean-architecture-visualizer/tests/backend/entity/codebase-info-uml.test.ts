@@ -6,7 +6,9 @@ import { PatternId } from '../../../src/entity/PatternId.js';
 import { PatternName } from '../../../src/entity/PatternName.js';
 import { PatternType } from '../../../src/entity/PatternType.js';
 import { SimplifiedView } from '../../../src/entity/SimplifiedView.js';
+import { SimplifiedInstanceView } from '../../../src/entity/SimplifiedInstanceView.js';
 import type { SimplifiedInstanceViewFactory } from '../../../src/entity/SimplifiedInstanceViewFactory.js';
+import type { UmlClass } from '../../../src/types/codebase-info-uml.js';
 import { makeSingletonASG } from '../fixtures/singleton-asg.js';
 
 class TestPattern extends Pattern {
@@ -36,7 +38,7 @@ const circlePattern = new TestPattern({
     learningInfo: 'When to use it',
     simplifiedView: SimplifiedView.Circle,
   },
-  candidateTopology: { nodes: [], edges: [] },
+  candidateTopologies: [{ nodes: [], edges: [] }],
 });
 
 // The nodes and edges of the singleton in the fixture.
@@ -359,19 +361,23 @@ describe('CodebaseInfoUML', () => {
   });
 
   it('builds collapsed nodes through the injected simplified view factory', () => {
-    const factory: SimplifiedInstanceViewFactory = {
-      create: (instance) => ({
-        view: SimplifiedView.Circle,
-        umlClass: () => ({
-          fqn: `custom:${instance.id}`,
+    class CustomInstanceView extends SimplifiedInstanceView {
+      readonly view = SimplifiedView.Circle;
+
+      umlClass(): UmlClass {
+        return {
+          fqn: `custom:${this.instance.id}`,
           name: 'Custom',
           kind: 'class',
-          simplifiedView: SimplifiedView.Circle,
+          simplifiedView: this.view,
           codeText: '',
           members: [],
-          patternInstanceIds: [instance.id],
-        }),
-      }),
+          patternInstanceIds: [this.instance.id],
+        };
+      }
+    }
+    const factory: SimplifiedInstanceViewFactory = {
+      create: (instance) => new CustomInstanceView(instance),
     };
     const uml = new CodebaseInfoUML(
       makeSingletonASG(),
