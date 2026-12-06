@@ -29,6 +29,7 @@
   "learn": {
     "whatIs": "What is",
     "inYourCode": "In your code",
-    "selectPattern": "Select a detected pattern to learn about it."
+    "selectPattern": "Select a detected pattern to learn about it.",
+    "notInPattern": "{{name}} isn't part of a detected pattern. Select a highlighted class or a detected pattern to learn about it."
   }
 }

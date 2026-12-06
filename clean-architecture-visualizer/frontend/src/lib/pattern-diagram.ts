@@ -304,10 +304,12 @@ export function arrowEndpoints(from: Rectangle, to: Rectangle) {
 // Prepares an analysis for the view: picks what's selected, colours every
 // element, and works out where it goes.
 // A selection can disappear after a re-analyze, so each one falls back to a
-// sensible default: the first detected instance, then its first class.
+// sensible default: the first detected instance, then its first class. A
+// selectedInstanceId of null means the user picked something outside every
+// pattern, so no instance is selected.
 export function buildPatternDiagram(
   response: PatternAnalyzerResponse,
-  selectedInstanceId?: string,
+  selectedInstanceId?: string | null,
   selectedClassFqn?: string,
   simplified = false
 ): PatternDiagram {
@@ -319,8 +321,11 @@ export function buildPatternDiagram(
     : response.relationships;
   const { patternInstances } = response;
   const selectedInstance =
-    patternInstances.find((instance) => instance.id === selectedInstanceId) ??
-    patternInstances[0];
+    selectedInstanceId === null
+      ? undefined
+      : (patternInstances.find(
+          (instance) => instance.id === selectedInstanceId
+        ) ?? patternInstances[0]);
 
   const toneOf = (instanceIds: string[]): HighlightTone => {
     const instances = patternInstances.filter((instance) =>

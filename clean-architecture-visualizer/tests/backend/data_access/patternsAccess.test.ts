@@ -8,6 +8,7 @@ import { CommonPatternFactory } from '../../../src/entity/CommonPatternFactory.j
 import { PatternId } from '../../../src/entity/PatternId.js';
 import { PatternName } from '../../../src/entity/PatternName.js';
 import { PatternType } from '../../../src/entity/PatternType.js';
+import { SimplifiedView } from '../../../src/entity/SimplifiedView.js';
 import { SingletonDesignPattern } from '../../../src/entity/SingletonDesignPattern.js';
 
 describe('PatternsAccess', () => {
@@ -59,6 +60,24 @@ describe('PatternsAccess', () => {
 
     expect(patterns).toHaveLength(1);
     expect(patterns[0]).toBeInstanceOf(SingletonDesignPattern);
+  });
+
+  it('collapses Singleton, Adapter, and Long Conditional in the simplified diagram', async () => {
+    const patterns = await new PatternsAccess(
+      new CommonPatternFactory()
+    ).buildPatterns([
+      PatternId.Singleton,
+      PatternId.Adapter,
+      PatternId.LongConditional,
+    ]);
+
+    expect(
+      patterns.map((pattern) => pattern.data.metadata.simplifiedView)
+    ).toEqual([
+      SimplifiedView.Circle,
+      SimplifiedView.Circle,
+      SimplifiedView.Circle,
+    ]);
   });
 
   it('preserves singleton identification and verification with the migrated topology', async () => {

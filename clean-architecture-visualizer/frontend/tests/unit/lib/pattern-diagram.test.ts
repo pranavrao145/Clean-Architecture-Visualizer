@@ -95,6 +95,17 @@ describe('buildPatternDiagram', () => {
     expect(diagram.selectedClass?.fqn).toBe('app.Logger');
   });
 
+  it('selects no instance when told to, keeping the selected class', () => {
+    const diagram = buildPatternDiagram(twoInstances, null, 'app.Report');
+
+    expect(diagram.selectedInstance).toBeUndefined();
+    expect(diagram.selectedClass?.fqn).toBe('app.Report');
+    expect(diagram.classes.map((box) => box.tone)).toEqual([
+      'unselected',
+      'unselected',
+    ]);
+  });
+
   it('keeps a selected class that is outside the selected pattern', () => {
     const diagram = buildPatternDiagram(
       twoInstances,
