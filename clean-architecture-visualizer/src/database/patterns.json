@@ -12,35 +12,71 @@
         "nodes": [
           {
             "type": "CLASS",
-            "fqn": { "bind": "singletonClass" }
+            "fqn": {
+              "bind": "singletonClass"
+            }
           },
           {
             "type": "FIELD",
-            "fqn": { "bind": "instanceField" },
-            "typeFqn": { "equalsBinding": "singletonClass" },
+            "fqn": {
+              "bind": "instanceField"
+            },
+            "typeFqn": {
+              "equalsBinding": "singletonClass"
+            },
             "modifiers": {
-              "oneOf": [["PRIVATE", "STATIC"], ["STATIC", "PRIVATE"]]
+              "oneOf": [
+                [
+                  "PRIVATE",
+                  "STATIC"
+                ],
+                [
+                  "STATIC",
+                  "PRIVATE"
+                ]
+              ]
             }
           },
           {
             "type": "METHOD",
-            "fqn": { "bind": "getInstanceMethod" },
-            "returnTypeFqn": { "equalsBinding": "singletonClass" },
+            "fqn": {
+              "bind": "getInstanceMethod"
+            },
+            "returnTypeFqn": {
+              "equalsBinding": "singletonClass"
+            },
             "modifiers": {
-              "oneOf": [["PUBLIC", "STATIC"], ["STATIC", "PUBLIC"]]
+              "oneOf": [
+                [
+                  "PUBLIC",
+                  "STATIC"
+                ],
+                [
+                  "STATIC",
+                  "PUBLIC"
+                ]
+              ]
             }
           }
         ],
         "edges": [
           {
             "type": "HAS_FIELD",
-            "ownerFqn": { "equalsBinding": "singletonClass" },
-            "fieldFqn": { "equalsBinding": "instanceField" }
+            "ownerFqn": {
+              "equalsBinding": "singletonClass"
+            },
+            "fieldFqn": {
+              "equalsBinding": "instanceField"
+            }
           },
           {
             "type": "HAS_METHOD",
-            "ownerFqn": { "equalsBinding": "singletonClass" },
-            "methodFqn": { "equalsBinding": "getInstanceMethod" }
+            "ownerFqn": {
+              "equalsBinding": "singletonClass"
+            },
+            "methodFqn": {
+              "equalsBinding": "getInstanceMethod"
+            }
           }
         ]
       }
@@ -56,25 +92,52 @@
     "candidateTopologies": [
       {
         "nodes": [
-          { "type": "INTERFACE", "fqn": { "bind": "target" } },
-          { "type": "CLASS", "fqn": { "bind": "adapter" } },
-          { "type": "CLASS", "fqn": { "bind": "adaptee" } },
+          {
+            "type": "INTERFACE",
+            "fqn": {
+              "bind": "target"
+            }
+          },
+          {
+            "type": "CLASS",
+            "fqn": {
+              "bind": "adapter"
+            }
+          },
+          {
+            "type": "CLASS",
+            "fqn": {
+              "bind": "adaptee"
+            }
+          },
           {
             "type": "FIELD",
-            "fqn": { "bind": "field" },
-            "typeFqn": { "equalsBinding": "adaptee" }
+            "fqn": {
+              "bind": "field"
+            },
+            "typeFqn": {
+              "equalsBinding": "adaptee"
+            }
           }
         ],
         "edges": [
           {
             "type": "IMPLEMENTS",
-            "interfaceFqn": { "equalsBinding": "target" },
-            "implementingClassFqn": { "equalsBinding": "adapter" }
+            "interfaceFqn": {
+              "equalsBinding": "target"
+            },
+            "implementingClassFqn": {
+              "equalsBinding": "adapter"
+            }
           },
           {
             "type": "HAS_FIELD",
-            "ownerFqn": { "equalsBinding": "adapter" },
-            "fieldFqn": { "equalsBinding": "field" }
+            "ownerFqn": {
+              "equalsBinding": "adapter"
+            },
+            "fieldFqn": {
+              "equalsBinding": "field"
+            }
           }
         ],
         "collectMatches": [
@@ -82,38 +145,66 @@
             "nodes": [
               {
                 "type": "METHOD",
-                "fqn": { "bind": "targetMethod" },
-                "modifiers": { "excludes": ["PRIVATE", "STATIC"] }
+                "fqn": {
+                  "bind": "targetMethod"
+                },
+                "modifiers": {
+                  "excludes": [
+                    "PRIVATE",
+                    "STATIC"
+                  ]
+                }
               }
             ],
             "edges": [
               {
                 "type": "HAS_METHOD",
-                "ownerFqn": { "equalsBinding": "target" },
-                "methodFqn": { "equalsBinding": "targetMethod" }
+                "ownerFqn": {
+                  "equalsBinding": "target"
+                },
+                "methodFqn": {
+                  "equalsBinding": "targetMethod"
+                }
               }
             ],
             "minMatches": 1
           },
           {
             "nodes": [
-              { "type": "METHOD", "fqn": { "bind": "implementation" } }
+              {
+                "type": "METHOD",
+                "fqn": {
+                  "bind": "implementation"
+                }
+              }
             ],
             "edges": [
               {
                 "type": "HAS_METHOD",
-                "ownerFqn": { "equalsBinding": "adapter" },
-                "methodFqn": { "equalsBinding": "implementation" }
+                "ownerFqn": {
+                  "equalsBinding": "adapter"
+                },
+                "methodFqn": {
+                  "equalsBinding": "implementation"
+                }
               },
               {
                 "type": "HAS_METHOD",
-                "ownerFqn": { "equalsBinding": "target" },
-                "methodFqn": { "bind": "mappedTargetMethod" }
+                "ownerFqn": {
+                  "equalsBinding": "target"
+                },
+                "methodFqn": {
+                  "bind": "mappedTargetMethod"
+                }
               },
               {
                 "type": "IMPLEMENTS",
-                "interfaceFqn": { "equalsBinding": "target" },
-                "implementingClassFqn": { "equalsBinding": "adapter" },
+                "interfaceFqn": {
+                  "equalsBinding": "target"
+                },
+                "implementingClassFqn": {
+                  "equalsBinding": "adapter"
+                },
                 "methodImplementations": {
                   "contains": {
                     "interfaceMethodFqn": {
@@ -127,44 +218,75 @@
               },
               {
                 "type": "CALLS",
-                "callingMethodFqn": { "equalsBinding": "implementation" },
-                "targetObjectFqn": { "equalsBinding": "field" },
+                "callingMethodFqn": {
+                  "equalsBinding": "implementation"
+                },
+                "targetObjectFqn": {
+                  "equalsBinding": "field"
+                },
                 "isConstructorCall": false,
                 "isStaticCall": false
               }
             ]
           },
           {
-            "nodes": [{ "type": "METHOD", "fqn": { "bind": "callee" } }],
+            "nodes": [
+              {
+                "type": "METHOD",
+                "fqn": {
+                  "bind": "callee"
+                }
+              }
+            ],
             "edges": [
               {
                 "type": "HAS_METHOD",
-                "ownerFqn": { "equalsBinding": "adapter" },
-                "methodFqn": { "bind": "caller" }
+                "ownerFqn": {
+                  "equalsBinding": "adapter"
+                },
+                "methodFqn": {
+                  "bind": "caller"
+                }
               },
               {
                 "type": "HAS_METHOD",
-                "ownerFqn": { "equalsBinding": "target" },
-                "methodFqn": { "bind": "mappedTargetMethod" }
+                "ownerFqn": {
+                  "equalsBinding": "target"
+                },
+                "methodFqn": {
+                  "bind": "mappedTargetMethod"
+                }
               },
               {
                 "type": "IMPLEMENTS",
-                "interfaceFqn": { "equalsBinding": "target" },
-                "implementingClassFqn": { "equalsBinding": "adapter" },
+                "interfaceFqn": {
+                  "equalsBinding": "target"
+                },
+                "implementingClassFqn": {
+                  "equalsBinding": "adapter"
+                },
                 "methodImplementations": {
                   "contains": {
                     "interfaceMethodFqn": {
                       "equalsBinding": "mappedTargetMethod"
                     },
-                    "implementationMethodFqn": { "equalsBinding": "caller" }
+                    "implementationMethodFqn": {
+                      "equalsBinding": "caller"
+                    }
                   }
                 }
               },
               {
                 "type": "CALLS",
-                "callingMethodFqn": { "equalsBinding": "caller" },
-                "calledMethodFqn": { "equalsBinding": "callee" },
-                "targetObjectFqn": { "equalsBinding": "field" },
+                "callingMethodFqn": {
+                  "equalsBinding": "caller"
+                },
+                "calledMethodFqn": {
+                  "equalsBinding": "callee"
+                },
+                "targetObjectFqn": {
+                  "equalsBinding": "field"
+                },
                 "isConstructorCall": false,
                 "isStaticCall": false
               }
@@ -176,24 +298,48 @@
         "nodes": [
           {
             "type": "CLASS",
-            "fqn": { "bind": "adapter" },
-            "supertypeFqns": { "oneOf": [[], ["java.lang.Object"]] }
+            "fqn": {
+              "bind": "adapter"
+            },
+            "supertypeFqns": {
+              "oneOf": [
+                [],
+                [
+                  "java.lang.Object"
+                ]
+              ]
+            }
           },
           {
-            "type": { "oneOf": ["CLASS", "INTERFACE"] },
-            "fqn": { "bind": "adaptee" }
+            "type": {
+              "oneOf": [
+                "CLASS",
+                "INTERFACE"
+              ]
+            },
+            "fqn": {
+              "bind": "adaptee"
+            }
           },
           {
             "type": "FIELD",
-            "fqn": { "bind": "field" },
-            "typeFqn": { "equalsBinding": "adaptee" }
+            "fqn": {
+              "bind": "field"
+            },
+            "typeFqn": {
+              "equalsBinding": "adaptee"
+            }
           }
         ],
         "edges": [
           {
             "type": "HAS_FIELD",
-            "ownerFqn": { "equalsBinding": "adapter" },
-            "fieldFqn": { "equalsBinding": "field" }
+            "ownerFqn": {
+              "equalsBinding": "adapter"
+            },
+            "fieldFqn": {
+              "equalsBinding": "field"
+            }
           }
         ],
         "collectMatches": [
@@ -201,15 +347,26 @@
             "nodes": [
               {
                 "type": "METHOD",
-                "fqn": { "bind": "adapterMethod" },
-                "modifiers": { "excludes": ["PRIVATE", "STATIC"] }
+                "fqn": {
+                  "bind": "adapterMethod"
+                },
+                "modifiers": {
+                  "excludes": [
+                    "PRIVATE",
+                    "STATIC"
+                  ]
+                }
               }
             ],
             "edges": [
               {
                 "type": "HAS_METHOD",
-                "ownerFqn": { "equalsBinding": "adapter" },
-                "methodFqn": { "equalsBinding": "adapterMethod" },
+                "ownerFqn": {
+                  "equalsBinding": "adapter"
+                },
+                "methodFqn": {
+                  "equalsBinding": "adapterMethod"
+                },
                 "isInherited": false
               }
             ],
@@ -220,35 +377,129 @@
             "edges": [
               {
                 "type": "HAS_METHOD",
-                "ownerFqn": { "equalsBinding": "adapter" },
-                "methodFqn": { "bind": "caller" },
+                "ownerFqn": {
+                  "equalsBinding": "adapter"
+                },
+                "methodFqn": {
+                  "bind": "caller"
+                },
                 "isInherited": false
               },
               {
                 "type": "CALLS",
-                "callingMethodFqn": { "equalsBinding": "caller" },
-                "targetObjectFqn": { "equalsBinding": "field" },
+                "callingMethodFqn": {
+                  "equalsBinding": "caller"
+                },
+                "targetObjectFqn": {
+                  "equalsBinding": "field"
+                },
                 "isConstructorCall": false,
                 "isStaticCall": false
               }
             ]
           },
           {
-            "nodes": [{ "type": "METHOD", "fqn": { "bind": "callee" } }],
+            "nodes": [
+              {
+                "type": "METHOD",
+                "fqn": {
+                  "bind": "callee"
+                }
+              }
+            ],
             "edges": [
               {
                 "type": "HAS_METHOD",
-                "ownerFqn": { "equalsBinding": "adapter" },
-                "methodFqn": { "bind": "caller" },
+                "ownerFqn": {
+                  "equalsBinding": "adapter"
+                },
+                "methodFqn": {
+                  "bind": "caller"
+                },
                 "isInherited": false
               },
               {
                 "type": "CALLS",
-                "callingMethodFqn": { "equalsBinding": "caller" },
-                "calledMethodFqn": { "equalsBinding": "callee" },
-                "targetObjectFqn": { "equalsBinding": "field" },
+                "callingMethodFqn": {
+                  "equalsBinding": "caller"
+                },
+                "calledMethodFqn": {
+                  "equalsBinding": "callee"
+                },
+                "targetObjectFqn": {
+                  "equalsBinding": "field"
+                },
                 "isConstructorCall": false,
                 "isStaticCall": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "long-conditional": {
+    "metadata": {
+      "patternName": "Long Conditional Statements",
+      "patternType": "Anti-Pattern",
+      "description": "Behavioural anti-pattern. A single method uses a long if/else-if chain or switch statement to choose between many different behaviours. Every new case means editing the same method again, so it keeps growing, becomes hard to read and test, and breaks the Open/Closed Principle.",
+      "learningInfo": "Consider replacing the conditional with the Strategy Pattern. Strategy is a behavioural design pattern that moves each branch into its own class behind a common interface (for example, a PaymentStrategy interface with CardPayment and PayPalPayment classes). The original class holds a reference to a strategy and delegates the work to it, instead of checking which case applies. Adding a new behaviour then means adding a new strategy class, without changing existing code, and each behaviour can be tested on its own."
+    },
+    "candidateTopologies": [
+      {
+        "nodes": [
+          {
+            "type": "CLASS",
+            "fqn": {
+              "bind": "ownerClass"
+            }
+          },
+          {
+            "type": "METHOD",
+            "fqn": {
+              "bind": "conditionalMethod"
+            }
+          },
+          {
+            "type": "IF_STATEMENT",
+            "fqn": {
+              "bind": "ifStatement"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "type": "HAS_METHOD",
+            "ownerFqn": {
+              "equalsBinding": "ownerClass"
+            },
+            "methodFqn": {
+              "equalsBinding": "conditionalMethod"
+            }
+          },
+          {
+            "type": "HAS_IF_STATEMENT",
+            "methodFqn": {
+              "equalsBinding": "conditionalMethod"
+            },
+            "ifStatementFqn": {
+              "equalsBinding": "ifStatement"
+            }
+          }
+        ],
+        "collectMatches": [
+          {
+            "nodes": [],
+            "edges": [
+              {
+                "type": "CALLS",
+                "callingMethodFqn": {
+                  "equalsBinding": "conditionalMethod"
+                },
+                "ifStatementFqn": {
+                  "equalsBinding": "ifStatement"
+                },
+                "isConstructorCall": false
               }
             ]
           }

@@ -5,6 +5,7 @@ import {
   type ClassBox,
   HIGHLIGHT_COLORS,
   type HighlightTone,
+  instanceColor,
   type PatternDiagram,
 } from '../../lib/pattern-diagram';
 
@@ -84,7 +85,7 @@ const LearnTab = ({ diagram }: { diagram: PatternDiagram }) => {
           sx={{
             px: 1,
             borderRadius: 2,
-            bgcolor: HIGHLIGHT_COLORS.selected,
+            bgcolor: instanceColor(selectedInstance, true),
           }}
         >
           {selectedInstance.patternName}?

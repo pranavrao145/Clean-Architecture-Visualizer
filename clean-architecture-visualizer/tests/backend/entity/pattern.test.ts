@@ -623,6 +623,8 @@ describe('Pattern candidate identification', () => {
       insideConditional: false,
       isConstructorCall: false,
       isStaticCall: false,
+      ifStatementFqn: null,
+      branchIndex: null,
     });
 
     const edges = [
@@ -741,6 +743,8 @@ describe('Pattern candidate identification', () => {
       insideConditional: false,
       isConstructorCall: false,
       isStaticCall: false,
+      ifStatementFqn: null,
+      branchIndex: null,
     };
 
     expect(
@@ -894,6 +898,8 @@ describe('Pattern candidate identification', () => {
       insideConditional: false,
       isConstructorCall: false,
       isStaticCall: false,
+      ifStatementFqn: null,
+      branchIndex: null,
     };
     const invalidCall = { ...validCall, insideConditional: true };
 

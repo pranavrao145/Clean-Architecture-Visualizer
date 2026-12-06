@@ -33,8 +33,8 @@ const edges: CodebaseASGEdge[] = [
   { type: 'HAS_METHOD', ownerFqn: 'MediaPlayer', methodFqn: 'MediaPlayer.pause()' },
   { type: 'HAS_METHOD', ownerFqn: 'Adapter', methodFqn: 'Adapter.play(String)' },
   { type: 'HAS_METHOD', ownerFqn: 'Adapter', methodFqn: 'Adapter.pause()' },
-  { type: 'CALLS', callingMethodFqn: 'Adapter.play(String)', calledMethodFqn: 'Legacy.playFile(String,int)', targetObjectFqn: 'Adapter.legacy', insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false },
-  { type: 'CALLS', callingMethodFqn: 'Adapter.pause()', calledMethodFqn: 'Legacy.pause()', targetObjectFqn: 'Adapter.legacy', insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false },
+  { type: 'CALLS', callingMethodFqn: 'Adapter.play(String)', calledMethodFqn: 'Legacy.playFile(String,int)', targetObjectFqn: 'Adapter.legacy', insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false, ifStatementFqn: null, branchIndex: null },
+  { type: 'CALLS', callingMethodFqn: 'Adapter.pause()', calledMethodFqn: 'Legacy.pause()', targetObjectFqn: 'Adapter.legacy', insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false, ifStatementFqn: null, branchIndex: null },
 ];
 
 const graph = (graphNodes = nodes, graphEdges = edges) =>
@@ -148,7 +148,7 @@ describe('Adapter design pattern', () => {
     };
     const extraEdges: CodebaseASGEdge[] = [
       { type: 'HAS_METHOD', ownerFqn: 'Adapter', methodFqn: helper.fqn },
-      { type: 'CALLS', callingMethodFqn: helper.fqn, calledMethodFqn: 'Legacy.pause()', targetObjectFqn: 'Adapter.legacy', insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false },
+      { type: 'CALLS', callingMethodFqn: helper.fqn, calledMethodFqn: 'Legacy.pause()', targetObjectFqn: 'Adapter.legacy', insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false, ifStatementFqn: null, branchIndex: null },
     ];
     const [candidate] = adapter.candidateIdentification(graph([...nodes, helper], [...edges, ...extraEdges]));
     expect(adapter.candidateVerification(candidate)).toBe(true);
@@ -212,13 +212,13 @@ const controllerEdges: CodebaseASGEdge[] = [
   { type: 'HAS_FIELD', ownerFqn: 'Controller', fieldFqn: 'Controller.useCase' },
   { type: 'HAS_METHOD', ownerFqn: 'Controller', methodFqn: 'Controller.execute(String)', isInherited: false },
   { type: 'HAS_METHOD', ownerFqn: 'InputBoundary', methodFqn: 'InputBoundary.execute(InputData)', isInherited: false },
-  { type: 'CALLS', callingMethodFqn: 'Controller.execute(String)', calledMethodFqn: 'InputData.InputData(String)', targetObjectFqn: null as unknown as string, insideLoop: false, insideConditional: false, isConstructorCall: true, isStaticCall: false },
-  { type: 'CALLS', callingMethodFqn: 'Controller.execute(String)', calledMethodFqn: 'InputBoundary.execute(InputData)', targetObjectFqn: 'Controller.useCase', insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false },
+  { type: 'CALLS', callingMethodFqn: 'Controller.execute(String)', calledMethodFqn: 'InputData.InputData(String)', targetObjectFqn: null as unknown as string, insideLoop: false, insideConditional: false, isConstructorCall: true, isStaticCall: false, ifStatementFqn: null, branchIndex: null },
+  { type: 'CALLS', callingMethodFqn: 'Controller.execute(String)', calledMethodFqn: 'InputBoundary.execute(InputData)', targetObjectFqn: 'Controller.useCase', insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false, ifStatementFqn: null, branchIndex: null },
 ];
 
 const call = (from: string, to: string, through: string): CodebaseASGEdge => ({
   type: 'CALLS', callingMethodFqn: from, calledMethodFqn: to, targetObjectFqn: through,
-  insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false,
+  insideLoop: false, insideConditional: false, isConstructorCall: false, isStaticCall: false, ifStatementFqn: null, branchIndex: null,
 });
 
 const verified = async (graphNodes: CodebaseASGNode[], graphEdges: CodebaseASGEdge[]) => {

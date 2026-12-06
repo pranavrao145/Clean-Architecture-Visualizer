@@ -3,7 +3,8 @@ export type CodebaseASGNode =
   | EnumNode
   | FieldNode
   | MethodNode
-  | InterfaceNode;
+  | InterfaceNode
+  | IfStatementNode;
 
 export type ClassModifier =
   | "PUBLIC"
@@ -70,6 +71,18 @@ export type MethodNode = {
   parameterFqns: string[];
   returnTypeFqn: string;
   modifiers: MethodModifier[];
+  // McCabe complexity (1 + decision points); null when the CLI has no body to
+  // measure (e.g. library methods). Optional so hand-built ASGs can omit it.
+  cyclomaticComplexity?: number | null;
+};
+
+// One if/else-if/else chain inside a method, emitted once at its first `if`.
+export type IfStatementNode = {
+  type: "IF_STATEMENT";
+  fqn: string; // `${methodFqn}#if@line:column`
+  branchCount: number; // branches in the chain, counting a final `else`
+  // Every decision point inside the whole if statement, nested ones included.
+  decisionPoints: number;
 };
 
 export type InterfaceNode = {
