@@ -55,7 +55,7 @@ name, signature, modifier, or relationship that cannot be inferred.
 
 ## Deterministic workflow
 
-1. After clarification, read [the pattern lifecycle](../../../docs/developers/Patterns.md)
+1. After clarification, read [the pattern lifecycle](../../../docs/developers/Pattern-Analyzer.md)
    and the existing `SingletonDesignPattern` implementation. Read
    [the glossary](../../../GLOSSARY.md) only when the request uses CAVE-specific
    terminology whose meaning is ambiguous.

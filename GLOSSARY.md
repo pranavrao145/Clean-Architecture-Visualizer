@@ -95,12 +95,12 @@ _Avoid_: main (for the role)
 
 **Design pattern**:
 A reusable design solution that CAVE can identify in a Java codebase. To add one,
-follow the developer guide's [new pattern instructions](docs/developers/Patterns.md#adding-a-new-pattern),
+follow the developer guide's [new pattern instructions](docs/developers/Pattern-Analyzer.md#adding-a-new-pattern),
 including the JSON definition, pattern enums, concrete entity, and factory registration.
 
 **Simplified view**:
 How a pattern's (design pattern or anti-pattern) instances appear in the Design Pattern Checker's simplified
 diagram: each instance collapses into a single node, today always a circle. A pattern
 opts in through `simplifiedView` in its [`patterns.json`](clean-architecture-visualizer/src/database/patterns.json) metadata; see the developer
-guide's [simplified views](docs/developers/Patterns.md#simplified-views).
+guide's [simplified views](docs/developers/Pattern-Analyzer.md#simplified-views).
 _Avoid_: collapsed pattern, summary node
