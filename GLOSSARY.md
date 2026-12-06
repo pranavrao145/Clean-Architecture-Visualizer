@@ -102,5 +102,5 @@ including the JSON definition, pattern enums, concrete entity, and factory regis
 How a pattern's (design pattern or anti-pattern) instances appear in the Design Pattern Checker's simplified
 diagram: each instance collapses into a single node, today always a circle. A pattern
 opts in through `simplifiedView` in its [`patterns.json`](clean-architecture-visualizer/src/database/patterns.json) metadata; see the developer
-guide's [simplified views](docs/developers/Patterns.md#simplified-views).
+guide's [simplified views](docs/developers/Pattern-Analyzer.md#simplified-views).
 _Avoid_: collapsed pattern, summary node

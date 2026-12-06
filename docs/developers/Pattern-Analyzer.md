@@ -6,8 +6,8 @@ you change anything in this feature. For the reasons behind the design, see
 
 ## What it does
 
-The Pattern Analyzer finds design patterns, such as Singleton, in the user's
-Java project. It then draws a UML class diagram of the project and highlights
+The Pattern Analyzer finds design patterns (Singleton, Adapter) and
+anti-patterns (Long Conditional Statements) in the user's Java project. It then draws a UML class diagram of the project and highlights
 the classes, members, and relationships that belong to each pattern it found.
 
 The user opens the **Design Pattern Checker** page (`/design-pattern-checker`)
@@ -36,10 +36,10 @@ Paths are relative to `clean-architecture-visualizer/`.
 | ------------------------------- | ----------------------------------------------------------------------------------- |
 | View (React front end)          | `frontend/src/pages/DesignPatternChecker.tsx`, `frontend/src/components/PatternAnalyzer/` |
 | API call from the View          | `frontend/src/actions/use-pattern-analyzer.ts` (hook), `frontend/src/api/designPatterns.api.ts` |
-| Pattern Analyzer ViewModel      | `frontend/src/lib/pattern-analyzer-view-model.ts`                                   |
+| Pattern Analyzer Diagram        | `frontend/src/lib/pattern-diagram.ts` (`buildPatternDiagram`)                       |
 | Pattern Analyzer API            | `src/server/routes/designPatterns.ts` (`POST /api/design-patterns/analyze`)          |
 | Controller                      | `src/interface_adapter/pattern-analyzer/pattern-analyzer-controller.ts`             |
-| Presenter                       | `src/interface_adapter/pattern-analyzer/pattern-analyzer-presenter.ts`              |
+| Presenter (builds the View Model) | `src/interface_adapter/pattern-analyzer/pattern-analyzer-presenter.ts`            |
 | Input Data, Input Boundary      | `src/use_case/pattern-analyzer/pattern-analyzer-input-*.ts`                         |
 | Output Data, Output Boundary    | `src/use_case/pattern-analyzer/pattern-analyzer-output-*.ts`                        |
 | Use Case Interactor             | `src/use_case/pattern-analyzer/pattern-analyzer-interactor.ts`                      |
@@ -50,10 +50,11 @@ Paths are relative to `clean-architecture-visualizer/`.
 | JavaParser CLI Access Object    | `src/data_access/JavaParserCliAccess.ts` (runs `lib/javaparser-cli-1.0-SNAPSHOT-all.jar`) |
 | PatternKind (enum)              | `src/entity/PatternId.ts`, `PatternName.ts`, `PatternType.ts`                       |
 | Pattern (abstract class)        | `src/entity/Pattern.ts`                                                             |
-| Pattern (implementation)        | `src/entity/SingletonDesignPattern.ts`                                              |
+| Pattern (implementation)        | `src/entity/SingletonDesignPattern.ts`, `AdapterDesignPattern.ts`, `long-conditional-anti-pattern.ts` |
 | Pattern factory                 | `src/entity/PatternFactory.ts`, `src/entity/CommonPatternFactory.ts`                |
 | CodebaseASG                     | `src/entity/CodebaseASG.ts`, built by `CommonCodebaseASGFactory.ts`                 |
 | CodebaseInfoUML                 | `src/entity/codebase-info-uml.ts`                                                   |
+| Simplified views (not in diagram) | `src/entity/SimplifiedView.ts`, `SimplifiedInstanceView.ts`, `CircleInstanceView.ts`, `CommonSimplifiedViewFactory.ts` |
 | Main (composition root)         | `src/app/index.ts`                                                                  |
 
 ### Where the code differs from the diagram
@@ -118,18 +119,20 @@ Presenter, Interactor, and Controller for each request. Only
 
       **pass 2** (`candidateVerification`) on each candidate. Candidates that
         pass become pattern instances.
-   5. Builds `CodebaseInfoUML` from the full ASG and the pattern instances.
-   6. Puts the UML classes, relationships, and pattern instances in
+   5. Builds `CodebaseInfoUML` from the full ASG and the pattern instances,
+      including the simplified diagram (see [Simplified views](#simplified-views)).
+   6. Puts the UML classes, relationships, pattern instances, and simplified
+      classes and relationships in
 
       `PatternAnalyzerOutputData` and calls `prepareSuccessView`.
    7. If anything throws, such as Java not being installed, it calls
 
       `prepareFailView` with the error message.
-6. **The Presenter** turns the result into an HTTP status and a JSON body.
-7. **The ViewModel** (`buildPatternAnalyzerViewModel`) lays out the class
-
-   boxes, picks a highlight color for each element, and tracks what the user
-     has selected. The View draws it with React Flow.
+6. **The Presenter** builds the View Model: an HTTP status and a static JSON
+   body.
+7. **The Pattern Analyzer Diagram** (`buildPatternDiagram`) lays out the class
+   boxes, picks a highlight color for each element, and applies what the user
+   has selected. The View draws it with React Flow.
 
 ## API
 
@@ -143,12 +146,12 @@ Request body:
 
 | Status | When | Body |
 | --- | --- | --- |
-| `200` | Analysis finished | `{ classes, relationships, patternInstances }` |
+| `200` | Analysis finished | `{ classes, relationships, patternInstances, simplifiedClasses, simplifiedRelationships }` |
 | `400` | An unknown pattern ID was sent | `{ error }` |
 | `500` | The analysis failed, for example the JavaParser CLI failed | `{ error }` |
 
 The response types are in `src/types/codebase-info-uml.ts` (backend) and
-`frontend/src/lib/pattern-analyzer-view-model.ts` (frontend). They must stay
+`frontend/src/lib/pattern-diagram.ts` (frontend). They must stay
 the same. Every class, member, and relationship has a `patternInstanceIds`
 list, so the frontend knows what to highlight.
 
@@ -166,9 +169,9 @@ nodes (each ASG node at most once), then does the same for edges. Edge
 properties are checked after the nodes are chosen, so references like
 `ownerFqn` and `fieldFqn` must point to the chosen nodes.
 
-**Node types:** `CLASS`, `INTERFACE`, `ENUM`, `FIELD`, `METHOD`.
+**Node types:** `CLASS`, `INTERFACE`, `ENUM`, `FIELD`, `METHOD`, `IF_STATEMENT`.
 **Edge types:** `EXTENDS`, `IMPLEMENTS`, `HAS_FIELD`, `HAS_METHOD`,
-`MUTATES_FIELD`, `CALLS`. Their properties are in
+`MUTATES_FIELD`, `CALLS`, `HAS_IF_STATEMENT`. Their properties are in
 `src/types/codebaseASGNodes.ts` and `src/types/codebaseASGEdges.ts`.
 
 #### Query rules
@@ -288,6 +291,25 @@ is exactly `public static`, takes no parameters, and returns the class.
 Verification must look only at the candidate it receives. It must not read
 JSON or call data access.
 
+#### Counting repeated matches: Long Conditional Statements
+
+A topology has a fixed size, so it can't say "at least four branches". Match
+the fixed part in the topology, gather the repeated part with
+`collectMatches`, and count it in `candidateVerification`. The Long
+Conditional topology matches a class, one of its methods, and an
+`IF_STATEMENT` chain in that method, then collects every `CALLS` edge made
+inside the chain. `LongConditionalAntiPattern` flags the chain when all hold:
+
+1. The chain has at least `MIN_BRANCHES` (4) branches, counting the final
+   `else`.
+2. At least `MIN_DISTINCT_BRANCHES` (3) branches call different methods.
+   Calls inside the `if (...)` conditions don't count.
+3. At least `MIN_COMPLEXITY_SHARE` (half) of the method's cyclomatic
+   complexity comes from inside the chain.
+
+A branch includes everything nested inside it, so a chain nested inside
+another `if` is only detected through the chain that contains it.
+
 ## Adding a new pattern
 
 Use Singleton as your template and compare against it at each step. The
@@ -298,7 +320,8 @@ same steps.
 
    `description`, `learningInfo`) and `candidateTopologies` to
      `clean-architecture-visualizer/src/database/patterns.json`. The key is the
-     pattern ID.
+     pattern ID. Add `"simplifiedView": "circle"` to collapse its instances in
+     the simplified diagram.
 2. **Enums.** Add its ID, name, and (if new) type to
 
    `src/entity/PatternId.ts`, `PatternName.ts`, and `PatternType.ts`.
@@ -311,7 +334,7 @@ same steps.
    `src/entity/CommonPatternFactory.ts`.
 5. **Frontend.** Add `{ id, name }` to `AVAILABLE_PATTERNS` in
 
-   `frontend/src/lib/pattern-analyzer-view-model.ts` so users can choose it.
+   `frontend/src/lib/pattern-diagram.ts` so users can choose it.
 6. **Tests.** Test both passes: that the topology finds the right candidates,
 
    and that verification accepts real examples and rejects near misses. Then
@@ -319,6 +342,27 @@ same steps.
 
 Keep JSON reading and metadata checks in `PatternsAccess`. Pattern entities
 must not depend on JSON or on `PatternsAccess`.
+
+## Simplified views
+
+The Design Pattern Checker also offers a simplified diagram, where each
+pattern instance whose metadata sets `simplifiedView` collapses into one node.
+The instance's classes disappear, arrows that crossed its boundary re-point to
+the collapsed node, and arrows inside it are dropped.
+
+- **Backend.** `PatternsAccess` validates `simplifiedView` against the
+  `SimplifiedView` enum and copies it onto each `PatternInstance`.
+  `CodebaseInfoUML.buildSimplifiedDiagram` asks `CommonSimplifiedViewFactory`
+  for the matching `SimplifiedInstanceView` (for example `CircleInstanceView`),
+  which returns the `UmlClass` that stands in for the instance.
+- **Frontend.** `frontend/src/lib/simplified-views.ts` holds each view's node
+  type and size (`SIMPLIFIED_VIEW_SPECS`).
+  `frontend/src/components/PatternAnalyzer/simplifiedViews/` holds the React
+  component that draws each view (`SIMPLIFIED_VIEW_COMPONENTS`).
+
+To add a view: add a `SimplifiedView` member, a `SimplifiedInstanceView`
+subclass registered in `CommonSimplifiedViewFactory`, a
+`SIMPLIFIED_VIEW_SPECS` entry, and a component in `SIMPLIFIED_VIEW_COMPONENTS`.
 
 ## Testing
 
@@ -332,17 +376,17 @@ cd frontend && npm run test:unit  # frontend (Vitest)
 | What | Test file (under `clean-architecture-visualizer/`) |
 | --- | --- |
 | Matcher and query rules | `tests/backend/entity/pattern.test.ts` |
-| Singleton verification | `tests/backend/entity/singletonPattern.test.ts` |
-| Factory | `tests/backend/entity/patternFactory.test.ts` |
+| Pattern verification | `tests/backend/entity/singletonPattern.test.ts`, `adapterPattern.test.ts`, `long-conditional-anti-pattern.test.ts` |
+| Factories | `tests/backend/entity/patternFactory.test.ts`, `simplifiedInstanceView.test.ts` |
 | Reading `patterns.json` | `tests/backend/data_access/patternsAccess.test.ts` |
 | JavaParser CLI access | `tests/backend/data_access/javaParserCliAccess.test.ts` |
 | UML building | `tests/backend/entity/codebase-info-uml.test.ts` |
 | Interactor | `tests/backend/use_cases/pattern-analyzer.test.ts` |
 | API route | `tests/backend/server/pattern-analyzer-routes.test.ts` |
-| ViewModel | `frontend/tests/unit/lib/pattern-analyzer-view-model.test.ts` |
+| Pattern Analyzer Diagram | `frontend/tests/unit/lib/pattern-diagram.test.ts`, `simplified-views.test.ts` |
 | Page | `frontend/tests/unit/pages/DesignPatternChecker.test.tsx` |
 
-Shared fixtures: `tests/backend/fixtures/singleton-asg.ts`,
+Shared fixtures: `tests/backend/fixtures/singleton-asg.ts`, `long-conditional-asg.ts`,
 `tests/backend/fixtures/patterns.custom.json`, and
 `tests/fixtures/javaparser-cli-output.json`.
 

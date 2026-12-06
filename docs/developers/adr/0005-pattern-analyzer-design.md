@@ -1,11 +1,11 @@
 # Pattern Analyzer design
 
-The Pattern Analyzer finds design patterns, such as Singleton, in a student's Java project
+The Pattern Analyzer finds design patterns and anti-patterns in a student's Java project
 and highlights them on a UML class diagram. This ADR records the main design choices behind
 it and what each one costs. For how the feature works, see the
 [Pattern Analyzer guide](../Pattern-Analyzer.md).
 
-Recorded: 2026-11-23. Revised: 2026-11-30 (decision 8). Status: Pending Acceptance.
+Recorded: 2026-11-23. Revised: 2026-12-06 (decision 8).
 
 ## Summary
 
@@ -18,7 +18,7 @@ Recorded: 2026-11-23. Revised: 2026-11-30 (decision 8). Status: Pending Acceptan
 | 5 | Build only the patterns the user asked for, on each request | Unused patterns cost nothing | Small repeated work per request |
 | 6 | Re-parse the project on every request | Results are always up to date | Slow on large projects |
 | 7 | Turn the ASG into UML in an entity (`CodebaseInfoUML`); lay it out in the frontend | The backend sends plain data; the frontend controls the drawing | The response includes every class |
-| 8 | The JSON response is the View Model's state; the View Model is in the frontend | Same roles as the CA Engine; clicks update instantly | A network request replaces the Presenter calling `setState` |
+| 8 | The View Model is the static data the Presenter builds; layout happens in the Pattern Analyzer Diagram | View Model stays plain data; clicks update instantly | View Model type written twice |
 
 ## 1. Two passes: shape query, then code check
 
@@ -27,7 +27,7 @@ Recorded: 2026-11-23. Revised: 2026-11-30 (decision 8). Status: Pending Acceptan
 1. **Candidate identification.** One generic method, `Pattern.candidateIdentification`,
 
    finds every subgraph shaped like the pattern's topology from `patterns.json`.
-2. **Candidate verification.** Each pattern subclass (`SingletonDesignPattern`) implements
+2. **Candidate verification.** Each pattern subclass (for example `SingletonDesignPattern`) implements
 
    `candidateVerification` in TypeScript to accept or reject each candidate.
 
@@ -127,8 +127,9 @@ would be the obvious next step.
 
 **Decision.** The Interactor builds a `CodebaseInfoUML` entity from the full ASG and the
 pattern instances. Output Data holds only plain data: UML classes, relationships, and
-pattern instances. Every element lists the `patternInstanceIds` it belongs to. The frontend
-View Model decides positions and highlight colors (see decision 8).
+pattern instances, plus a simplified diagram where opted-in instances collapse into one node.
+Every element lists the `patternInstanceIds` it belongs to. The frontend Pattern Analyzer
+Diagram decides positions and highlight colors (see decision 8).
 
 **Tradeoffs.**
 
@@ -136,32 +137,30 @@ View Model decides positions and highlight colors (see decision 8).
 - ✅ The frontend can change layout and colors without backend changes.
 - ❌ The response includes every class in the project, which can be large.
 - ❌ The response types are written twice, in `src/types/codebase-info-uml.ts` and
-`frontend/src/lib/pattern-analyzer-view-model.ts`, and must be kept in sync by hand.
+`frontend/src/lib/pattern-diagram.ts`, and must be kept in sync by hand.
 
-## 8. The JSON response is the View Model's state
+## 8. The View Model is the static data the Presenter builds
 
-**Decision.** The Pattern Analyzer uses the CA Engine's View Model and State roles:
+**Decision.** The Presenter builds the View Model: the static JSON response body (UML
+classes, relationships, pattern instances, and the simplified diagram). The frontend type is
+`PatternAnalyzerResponse` in `frontend/src/lib/pattern-diagram.ts`. (The backend Presenter
+has a different type with the same name, which wraps this body with an HTTP status.)
 
 | Role | Pattern Analyzer |
 | --- | --- |
-| State | The JSON response body: UML classes, relationships, and pattern instances. Its frontend type is `PatternAnalyzerResponse` in `pattern-analyzer-view-model.ts`. (The backend Presenter has a different type with the same name, which wraps this body with an HTTP status.) |
-| Presenter | `PatternAnalyzerPresenter` builds the state from Output Data |
-| View Model | `PatternAnalyzerViewModel`, built in the frontend by `buildPatternAnalyzerViewModel` |
+| Presenter | `PatternAnalyzerPresenter` builds the View Model from Output Data |
+| View Model | The JSON response body |
+| Pattern Analyzer Diagram | `buildPatternDiagram` in the frontend lays out boxes, picks highlight colors, and applies the selection |
 | View | `DesignPatternChecker`, `UmlDiagram`, and `CodeLearnPanel` |
 
-The View Model holds the state and adds what the screen needs: box positions, highlight
-colors, and the current selection.
-
-**Why.** The Presenter decides *what* to show (the state). The View Model decides *how* to
-show it. The View Model is in the browser because the selection changes on every click, and
-the browser can rebuild the View Model from the state it already has.
+**Why.** The Presenter decides *what* to show. Drawing concerns (positions, colors,
+selection) belong to the frontend framework layer, so they live in the Pattern Analyzer
+Diagram, not in the View Model.
 
 **Tradeoffs.**
 
-- ✅ Same roles as the CA Engine.
+- ✅ The View Model is plain data, with no layout or UI state.
 - ✅ Clicks update the diagram instantly, with no server call.
 - ✅ The backend stays stateless.
-- ❌ The Presenter and the View Model are in different programs, so a network request
-replaces the Presenter calling `setState`.
-- ❌ The state's type is written in both the backend and the frontend, and must be kept in
-sync by hand (see decision 7).
+- ❌ The View Model's type is written in both the backend and the frontend, and must be
+kept in sync by hand (see decision 7).
