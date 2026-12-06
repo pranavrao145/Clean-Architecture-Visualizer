@@ -1,29 +1,29 @@
-import { isDeepStrictEqual } from "node:util";
+import { isDeepStrictEqual } from 'node:util';
 import type {
   CandidateTopology,
   PatternDefinition,
-} from "../types/patternDefinition.js";
-import { CodebaseASG } from "./CodebaseASG.js";
+} from '../types/patternDefinition.js';
+import { CodebaseASG } from './CodebaseASG.js';
 import {
   type CodebaseASGIndex,
   type IndexedKind,
   isIndexable,
-} from "./CodebaseASGIndex.js";
+} from './CodebaseASGIndex.js';
 
 type Bindings = Map<string, unknown>;
 
 const QUERY_OPERATORS = new Set([
-  "bind",
-  "equalsBinding",
-  "contains",
-  "excludes",
-  "oneOf",
+  'bind',
+  'equalsBinding',
+  'contains',
+  'excludes',
+  'oneOf',
 ]);
 
 // Validates a value nested in contains or oneOf: either a query operator or an
 // object whose properties are each queries. These cannot introduce bindings.
 function validateNestedValue(value: unknown, names: Set<string>): void {
-  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
     const properties = Object.entries(value);
 
     // a plain object here, such as { type: "CLASS", name: "Cart" }, isn't a
@@ -46,19 +46,19 @@ function validateNestedValue(value: unknown, names: Set<string>): void {
 function validateQueryValue(
   value: unknown,
   names: Set<string>,
-  insideContains = false,
+  insideContains = false
 ): Set<string> {
   // if the value is an array, later items may refer to names that earlier ones
   // bound
   if (Array.isArray(value)) {
     return value.reduce<Set<string>>(
       (current, item) => validateQueryValue(item, current, insideContains),
-      names,
+      names
     );
   }
 
   // if the value is a primitive, the value binds nothing
-  if (value === null || typeof value !== "object") {
+  if (value === null || typeof value !== 'object') {
     return names;
   }
 
@@ -67,20 +67,20 @@ function validateQueryValue(
   const entries = Object.entries(value);
 
   if (entries.length !== 1) {
-    throw new Error("A query operator must contain exactly one property");
+    throw new Error('A query operator must contain exactly one property');
   }
 
   const [operator, argument] = entries[0];
 
   // contains and oneOf can't bind anything, so the names don't change
-  if (operator === "contains") {
+  if (operator === 'contains') {
     validateNestedValue(argument, names);
     return names;
   }
 
-  if (operator === "oneOf") {
+  if (operator === 'oneOf') {
     if (!Array.isArray(argument) || argument.length === 0) {
-      throw new Error("The oneOf operator requires a non-empty array");
+      throw new Error('The oneOf operator requires a non-empty array');
     }
 
     for (const alternative of argument) {
@@ -91,22 +91,22 @@ function validateQueryValue(
   }
 
   // excludes only holds plain values, so there are no names to check
-  if (operator === "excludes") {
+  if (operator === 'excludes') {
     if (!Array.isArray(argument)) {
-      throw new Error("The excludes operator requires an array");
+      throw new Error('The excludes operator requires an array');
     }
 
     return names;
   }
 
-  if (operator === "bind" || operator === "equalsBinding") {
-    if (typeof argument !== "string" || argument.length === 0) {
+  if (operator === 'bind' || operator === 'equalsBinding') {
+    if (typeof argument !== 'string' || argument.length === 0) {
       throw new Error(`Invalid ${operator} binding name`);
     }
 
     // a reference must be declared earlier, which catches typos and guarantees
     // something gives the name a value
-    if (operator === "equalsBinding") {
+    if (operator === 'equalsBinding') {
       if (!names.has(argument)) {
         throw new Error(`Unbound query reference: ${argument}`);
       }
@@ -117,7 +117,7 @@ function validateQueryValue(
     // contains and oneOf keep no bindings, so a bind here would be silently
     // lost
     if (insideContains) {
-      throw new Error("Cannot introduce a binding inside contains or oneOf");
+      throw new Error('Cannot introduce a binding inside contains or oneOf');
     }
 
     if (names.has(argument)) {
@@ -147,7 +147,7 @@ function validateTopology(topology: CandidateTopology): void {
     topology.collectMatches !== undefined &&
     !Array.isArray(topology.collectMatches)
   ) {
-    throw new Error("Topology collectMatches must be an array");
+    throw new Error('Topology collectMatches must be an array');
   }
 
   for (const collection of topology.collectMatches ?? []) {
@@ -158,7 +158,7 @@ function validateTopology(topology: CandidateTopology): void {
       collection.nodes.length + collection.edges.length === 0
     ) {
       throw new Error(
-        "A collection must contain at least one node or edge query",
+        'A collection must contain at least one node or edge query'
       );
     }
 
@@ -167,7 +167,7 @@ function validateTopology(topology: CandidateTopology): void {
       (!Number.isSafeInteger(collection.minMatches) ||
         collection.minMatches < 0)
     ) {
-      throw new Error("Collection minMatches must be a non-negative integer");
+      throw new Error('Collection minMatches must be a non-negative integer');
     }
 
     // each collection is matched separately from the base match, so it can't
@@ -236,12 +236,12 @@ function collectRequiredNames(value: unknown, nested: boolean): Set<string> {
   // require
   if (Array.isArray(value)) {
     return new Set(
-      value.flatMap((item) => [...collectRequiredNames(item, nested)]),
+      value.flatMap((item) => [...collectRequiredNames(item, nested)])
     );
   }
 
   // a literal, such as "CLASS", requires nothing
-  if (value === null || typeof value !== "object") return new Set();
+  if (value === null || typeof value !== 'object') return new Set();
 
   const valueEntries = Object.entries(value);
 
@@ -253,13 +253,13 @@ function collectRequiredNames(value: unknown, nested: boolean): Set<string> {
 
     // bind gives a name its value, and excludes only lists literals, so neither
     // requires anything
-    if (operator === "bind" || operator === "excludes") return new Set();
+    if (operator === 'bind' || operator === 'excludes') return new Set();
 
-    if (operator === "equalsBinding") {
+    if (operator === 'equalsBinding') {
       // outside of contains and oneOf, as in { equalsBinding: "cls" } directly
       // on a field, an equalsBinding can bind "cls" itself if this query item
       // is matched first, so the equalsBinding requires nothing
-      if (!nested || typeof argument !== "string") return new Set();
+      if (!nested || typeof argument !== 'string') return new Set();
 
       // inside contains or oneOf, an equalsBinding can only compare, so "cls"
       // must have a value already (i.e. it is a required value)
@@ -268,7 +268,7 @@ function collectRequiredNames(value: unknown, nested: boolean): Set<string> {
 
     // anything inside contains or oneOf can't bind because of its inherent
     // structure, so collect its value's required names, marking as nested
-    if (operator === "contains" || operator === "oneOf") {
+    if (operator === 'contains' || operator === 'oneOf') {
       return collectRequiredNames(argument, true);
     }
   }
@@ -289,10 +289,10 @@ function collectOwnBinds(shape: object): Set<string> {
 
   return new Set(
     fieldValues.flatMap((value) =>
-      value !== null && typeof value === "object" && "bind" in value
+      value !== null && typeof value === 'object' && 'bind' in value
         ? [value.bind as string]
-        : [],
-    ),
+        : []
+    )
   );
 }
 
@@ -312,8 +312,8 @@ function buildQueryItems(query: {
       const ownBinds = collectOwnBinds(shape);
       const requiredNames = new Set(
         [...collectRequiredNames(shape, false)].filter(
-          (name) => !ownBinds.has(name),
-        ),
+          (name) => !ownBinds.has(name)
+        )
       );
 
       return {
@@ -327,8 +327,8 @@ function buildQueryItems(query: {
   // nodes go first, then edges, which settles ties between equally cheap query
   // items
   return [
-    ...toQueryItems(query.nodes, "node"),
-    ...toQueryItems(query.edges, "edge"),
+    ...toQueryItems(query.nodes, 'node'),
+    ...toQueryItems(query.edges, 'edge'),
   ];
 }
 
@@ -371,7 +371,7 @@ export abstract class Pattern {
           topology,
           new Set(solution.nodes),
           new Set(solution.edges),
-          solution.bindings,
+          solution.bindings
         );
 
         if (!combined) continue;
@@ -387,8 +387,8 @@ export abstract class Pattern {
         matches.push(
           new CodebaseASG(
             [...nodes].map((index) => fullCodebaseASG.getNodes()[index]),
-            [...edges].map((index) => fullCodebaseASG.getEdges()[index]),
-          ),
+            [...edges].map((index) => fullCodebaseASG.getEdges()[index])
+          )
         );
       }
     }
@@ -401,7 +401,7 @@ export abstract class Pattern {
   private solve(
     graph: CodebaseASG,
     queryItems: QueryItem[],
-    initialBindings: Bindings,
+    initialBindings: Bindings
   ): Solution[] {
     // we need the index to find candidates quickly, and the graph itself to
     // check them
@@ -419,17 +419,17 @@ export abstract class Pattern {
       edge: new Set<number>(),
     };
     const graphPositionForQueryItem = new Array<number>(queryItems.length).fill(
-      -1,
+      -1
     );
     const isQueryItemMatched = new Array<boolean>(queryItems.length).fill(
-      false,
+      false
     );
 
     // each step settles one more query item, building on the names bound so
     // far, and gives back every solution reachable from this point
     const matchNextQueryItem = (
       remaining: number,
-      bindings: Bindings,
+      bindings: Bindings
     ): Solution[] => {
       // if every query item has a node or edge, we have a solution. we matched
       // the query items out of order, so put them back in the order the query
@@ -441,13 +441,13 @@ export abstract class Pattern {
             .filter(({ queryItem }) => queryItem.kind === kind)
             .sort((a, b) => a.queryItem.position - b.queryItem.position)
             .map(
-              ({ queryItemIndex }) => graphPositionForQueryItem[queryItemIndex],
+              ({ queryItemIndex }) => graphPositionForQueryItem[queryItemIndex]
             );
 
         return [
           {
-            nodes: positionsOfKind("node"),
-            edges: positionsOfKind("edge"),
+            nodes: positionsOfKind('node'),
+            edges: positionsOfKind('edge'),
             bindings,
           },
         ];
@@ -459,7 +459,7 @@ export abstract class Pattern {
         graphIndex,
         queryItems,
         isQueryItemMatched,
-        bindings,
+        bindings
       );
 
       if (!choice) return [];
@@ -499,7 +499,7 @@ export abstract class Pattern {
         const nextBindings = this.matchValue(
           chosenQueryItem.shape,
           graphNodesAndEdges[chosenQueryItem.kind][position],
-          bindings,
+          bindings
         );
 
         if (!nextBindings) continue;
@@ -512,7 +512,7 @@ export abstract class Pattern {
 
         for (const solution of matchNextQueryItem(
           remaining - 1,
-          nextBindings,
+          nextBindings
         )) {
           found.push(solution);
         }
@@ -558,7 +558,7 @@ export abstract class Pattern {
     graphIndex: CodebaseASGIndex,
     queryItems: QueryItem[],
     isQueryItemMatched: readonly boolean[],
-    bindings: Bindings,
+    bindings: Bindings
   ): QueryItemChoice | undefined {
     // nothing is picked yet, so any query item will beat this starting point
     let choice: QueryItemChoice = {
@@ -583,7 +583,7 @@ export abstract class Pattern {
       const candidatePositions = this.candidatePositionsFor(
         graphIndex,
         queryItem,
-        bindings,
+        bindings
       );
       const candidateCount = candidatePositions
         ? candidatePositions.length
@@ -607,7 +607,7 @@ export abstract class Pattern {
   private candidatePositionsFor(
     graphIndex: CodebaseASGIndex,
     queryItem: QueryItem,
-    bindings: Bindings,
+    bindings: Bindings
   ): readonly number[] | undefined {
     let fewestPositions: readonly number[] | undefined;
 
@@ -620,7 +620,7 @@ export abstract class Pattern {
         queryItem.kind,
         field,
         value,
-        bindings,
+        bindings
       );
 
       // some fields can't be looked up, and tell us nothing
@@ -646,14 +646,14 @@ export abstract class Pattern {
     kind: IndexedKind,
     field: string,
     value: unknown,
-    bindings: Bindings,
+    bindings: Bindings
   ): readonly number[] | undefined {
     // if the query gives the value outright, just look it up
     if (isIndexable(value)) return graphIndex.lookup(kind, field, value);
 
     // the index only holds strings and booleans, so past this point only an
     // operator (like bind or equalsBinding) can be looked up
-    if (value === null || typeof value !== "object") return undefined;
+    if (value === null || typeof value !== 'object') return undefined;
 
     const operatorEntries = Object.entries(value);
 
@@ -666,8 +666,8 @@ export abstract class Pattern {
     // if the field refers to a name we already know, the node or edge has to
     // have the name's value, so the value is as good as being given outright
     if (
-      (operator === "equalsBinding" || operator === "bind") &&
-      typeof argument === "string" &&
+      (operator === 'equalsBinding' || operator === 'bind') &&
+      typeof argument === 'string' &&
       bindings.has(argument)
     ) {
       const boundValue = bindings.get(argument);
@@ -682,7 +682,7 @@ export abstract class Pattern {
     // if the field accepts any of several values, a node or edge with any one
     // of them is possible, so combine them all
     if (
-      operator === "oneOf" &&
+      operator === 'oneOf' &&
       Array.isArray(argument) &&
       argument.every(isIndexable)
     ) {
@@ -709,7 +709,7 @@ export abstract class Pattern {
     topology: CandidateTopology,
     baseNodes: Set<number>,
     baseEdges: Set<number>,
-    bindings: Bindings,
+    bindings: Bindings
   ): { nodes: Set<number>; edges: Set<number> } | undefined {
     // we'll search the collections out of order, so file each collection's
     // results under where the collection was declared
@@ -723,7 +723,7 @@ export abstract class Pattern {
       .sort(
         (a, b) =>
           Number((b.collection.minMatches ?? 0) > 0) -
-          Number((a.collection.minMatches ?? 0) > 0),
+          Number((a.collection.minMatches ?? 0) > 0)
       );
 
     // search each collection, starting from what the base match already bound
@@ -734,7 +734,7 @@ export abstract class Pattern {
       for (const solution of this.solve(
         fullCodebaseASG,
         buildQueryItems(collection),
-        bindings,
+        bindings
       )) {
         // the same nodes and edges can be found more than once, with query
         // items swapping roles. so identify a solution only by what it uses,
@@ -776,13 +776,13 @@ export abstract class Pattern {
   private matchValue(
     patternValue: unknown,
     candidateValue: unknown,
-    bindings: Bindings,
+    bindings: Bindings
   ): Bindings | undefined {
     if (Array.isArray(patternValue)) {
       return this.matchArrayValue(patternValue, candidateValue, bindings);
     }
 
-    if (patternValue !== null && typeof patternValue === "object") {
+    if (patternValue !== null && typeof patternValue === 'object') {
       return this.matchObjectValue(patternValue, candidateValue, bindings);
     }
 
@@ -792,7 +792,7 @@ export abstract class Pattern {
   private bindValue(
     name: string,
     value: unknown,
-    bindings: Bindings,
+    bindings: Bindings
   ): Bindings | undefined {
     // a missing property can't be bound or compared
     if (value === undefined) {
@@ -817,7 +817,7 @@ export abstract class Pattern {
   private matchArrayValue(
     patternValue: unknown[],
     candidateValue: unknown,
-    bindings: Bindings,
+    bindings: Bindings
   ): Bindings | undefined {
     if (
       !Array.isArray(candidateValue) ||
@@ -832,7 +832,7 @@ export abstract class Pattern {
       const matched = this.matchValue(
         patternValue[index],
         candidateValue[index],
-        nextBindings,
+        nextBindings
       );
       if (!matched) return undefined;
       nextBindings = matched;
@@ -844,7 +844,7 @@ export abstract class Pattern {
   private matchObjectValue(
     patternValue: object,
     candidateValue: unknown,
-    bindings: Bindings,
+    bindings: Bindings
   ): Bindings | undefined {
     const entries = Object.entries(patternValue);
 
@@ -854,39 +854,39 @@ export abstract class Pattern {
       // contains and oneOf only ask whether something matches. there may be
       // several ways to, so no single one gets to bind, and the bindings are
       // handed back unchanged
-      if (operator === "contains") {
+      if (operator === 'contains') {
         return Array.isArray(candidateValue) &&
           candidateValue.some(
-            (item) => this.matchValue(value, item, bindings) !== undefined,
+            (item) => this.matchValue(value, item, bindings) !== undefined
           )
           ? bindings
           : undefined;
       }
 
-      if (operator === "oneOf") {
+      if (operator === 'oneOf') {
         return Array.isArray(value) &&
           value.some(
             (alternative) =>
               this.matchValue(alternative, candidateValue, bindings) !==
-              undefined,
+              undefined
           )
           ? bindings
           : undefined;
       }
 
       // excludes passes if none of the listed values appear in the candidate
-      if (operator === "excludes") {
+      if (operator === 'excludes') {
         return Array.isArray(candidateValue) &&
           Array.isArray(value) &&
           value.every((excluded) =>
-            candidateValue.every((item) => !isDeepStrictEqual(item, excluded)),
+            candidateValue.every((item) => !isDeepStrictEqual(item, excluded))
           )
           ? bindings
           : undefined;
       }
 
-      if (operator === "bind" || operator === "equalsBinding") {
-        if (typeof value !== "string" || value.length === 0) {
+      if (operator === 'bind' || operator === 'equalsBinding') {
+        if (typeof value !== 'string' || value.length === 0) {
           throw new Error(`Invalid ${operator} binding name`);
         }
 
@@ -896,7 +896,7 @@ export abstract class Pattern {
 
     // if the pattern isn't an operator, match each declared property. the
     // candidate may have others, which we ignore
-    if (candidateValue === null || typeof candidateValue !== "object") {
+    if (candidateValue === null || typeof candidateValue !== 'object') {
       return undefined;
     }
 
@@ -905,7 +905,7 @@ export abstract class Pattern {
       const matched = this.matchValue(
         value,
         (candidateValue as Record<string, unknown>)[key],
-        nextBindings,
+        nextBindings
       );
       if (!matched) return undefined;
       nextBindings = matched;
@@ -916,7 +916,7 @@ export abstract class Pattern {
   /** Checks that two modifier lists contain exactly the same modifiers. */
   protected hasExactlyModifiers(
     modifiers: string[],
-    expectedModifiers: string[],
+    expectedModifiers: string[]
   ): boolean {
     return (
       modifiers.length === expectedModifiers.length &&
