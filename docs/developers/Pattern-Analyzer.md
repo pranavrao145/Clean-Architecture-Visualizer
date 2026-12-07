@@ -52,15 +52,17 @@ Paths are relative to `clean-architecture-visualizer/`.
 | Pattern (abstract class)        | `src/entity/Pattern.ts`                                                             |
 | Pattern (implementation)        | `src/entity/SingletonDesignPattern.ts`, `AdapterDesignPattern.ts`, `long-conditional-anti-pattern.ts` |
 | Pattern factory                 | `src/entity/PatternFactory.ts`, `src/entity/CommonPatternFactory.ts`                |
-| CodebaseASG                     | `src/entity/CodebaseASG.ts`, built by `CommonCodebaseASGFactory.ts`                 |
+| CodebaseASG                     | `src/entity/CodebaseASG.ts`, `CodebaseASGIndex.ts`, built by `CodebaseASGFactory.ts`, `CommonCodebaseASGFactory.ts` |
+| Topology and query types (not in diagram) | `src/types/patternDefinition.ts`                                           |
 | CodebaseInfoUML                 | `src/entity/codebase-info-uml.ts`                                                   |
-| Simplified views (not in diagram) | `src/entity/SimplifiedView.ts`, `SimplifiedInstanceView.ts`, `CircleInstanceView.ts`, `CommonSimplifiedViewFactory.ts` |
+| Simplified views (not in diagram) | `src/entity/SimplifiedView.ts`, `SimplifiedInstanceView.ts`, `CircleInstanceView.ts`, `SimplifiedInstanceViewFactory.ts`, `CommonSimplifiedViewFactory.ts` |
 | Main (composition root)         | `src/app/index.ts`                                                                  |
 
 ### Where the code differs from the diagram
 
 - **No Graphology.** The diagram says the ASG is built with Graphology. In the
-code, `CodebaseASG` is two plain arrays, one of nodes and one of edges.
+code, `CodebaseASG` is two plain arrays, one of nodes and one of edges, plus a
+hash index (`CodebaseASGIndex`) built on first use.
 `Pattern.candidateIdentification` searches them with its own matcher.
 - **Three enums, not one.** The diagram's `PatternKind` enum is split into
 `PatternId`, `PatternName`, and `PatternType`.
@@ -89,44 +91,35 @@ Presenter, Interactor, and Controller for each request. Only
 ## How a request flows
 
 1. **Startup.** `src/app/index.ts` creates `PatternsAccess` (with
-
    `CommonPatternFactory`) and `JavaParserCliAccess` (with
-     `CommonCodebaseASGFactory`) once, and gives them to the server. It doesn't
-     build any `Pattern` objects yet.
+   `CommonCodebaseASGFactory`) once, and gives them to the server. It doesn't
+   build any `Pattern` objects yet.
 2. **The user opens the page.** `DesignPatternChecker.tsx` uses the
    `usePatternAnalyzer` hook, which calls `analyzePatterns` in
    `designPatterns.api.ts`. That sends `POST /api/design-patterns/analyze`
    with the chosen pattern IDs, for example `{ "patternIds": ["singleton"] }`.
 3. **The route wires the use case.** It creates a Presenter, an Interactor, and
-
    a Controller, and calls the Controller.
 4. **The Controller** converts the request body into a list of strings, puts
-
    it in `PatternAnalyzerInputData`, and calls the Interactor.
 5. **The Interactor:**
    1. Checks every ID with `isPatternId`. If an ID is unknown, it calls
-
       `prepareInvalidInputView` and stops.
    2. Asks `PatternsAccess.buildPatterns(ids)` for the requested patterns
-
       only. `PatternsAccess` reads `patterns.json`, checks the name, type,
-        and topology shape, and asks the factory to create each `Pattern`.
+      and topology shape, and asks the factory to create each `Pattern`.
    3. Asks `JavaParserCliAccess.buildCodebaseASG()` for the ASG. This runs
-
       `java -jar ... --src <current directory>` and turns the JSON output into
-        a `CodebaseASG`.
+      a `CodebaseASG`.
    4. For each pattern, runs **pass 1** (`candidateIdentification`) and then
-
       **pass 2** (`candidateVerification`) on each candidate. Candidates that
-        pass become pattern instances.
+      pass become pattern instances.
    5. Builds `CodebaseInfoUML` from the full ASG and the pattern instances,
       including the simplified diagram (see [Simplified views](#simplified-views)).
    6. Puts the UML classes, relationships, pattern instances, and simplified
-      classes and relationships in
-
-      `PatternAnalyzerOutputData` and calls `prepareSuccessView`.
+      classes and relationships in `PatternAnalyzerOutputData` and calls
+      `prepareSuccessView`.
    7. If anything throws, such as Java not being installed, it calls
-
       `prepareFailView` with the error message.
 6. **The Presenter** builds the View Model: an HTTP status and a static JSON
    body.
@@ -164,10 +157,12 @@ list, so the frontend knows what to highlight.
 `candidateTopologies` from `patterns.json` and returns every subgraph of the
 ASG that matches, as a `CodebaseASG[]`.
 
-How it matches: it tries every way of assigning ASG nodes to the topology's
-nodes (each ASG node at most once), then does the same for edges. Edge
-properties are checked after the nodes are chosen, so references like
-`ownerFqn` and `fieldFqn` must point to the chosen nodes.
+How it matches: node and edge queries are matched one at a time, always the
+one with the fewest possible ASG nodes or edges next. A hash index
+(`CodebaseASGIndex`) finds those by literal values and by values already
+bound, so a bound `ownerFqn` or `fieldFqn` is looked up, not scanned for. The
+matcher backtracks to find every match. Within one topology or one
+collection, each ASG node or edge fills at most one query.
 
 **Node types:** `CLASS`, `INTERFACE`, `ENUM`, `FIELD`, `METHOD`, `IF_STATEMENT`.
 **Edge types:** `EXTENDS`, `IMPLEMENTS`, `HAS_FIELD`, `HAS_METHOD`,
@@ -190,8 +185,9 @@ properties are checked after the nodes are chosen, so references like
 Rules for bindings:
 
 - A name can be bound only once per topology.
-- You must bind a name before you use it. The matcher checks properties in the
-order you write them, nodes before edges.
+- You must bind a name before you use it. This is checked in the order you
+write the queries, nodes before edges. Matching itself can run in a different
+order.
 - `contains` and `oneOf` can use existing bindings but can't create new ones.
 - Bindings don't carry over from one topology to another.
 - Mistakes in bindings are reported before matching starts, even for an empty
@@ -297,15 +293,17 @@ A topology has a fixed size, so it can't say "at least four branches". Match
 the fixed part in the topology, gather the repeated part with
 `collectMatches`, and count it in `candidateVerification`. The Long
 Conditional topology matches a class, one of its methods, and an
-`IF_STATEMENT` chain in that method, then collects every `CALLS` edge made
-inside the chain. `LongConditionalAntiPattern` flags the chain when all hold:
+`IF_STATEMENT` chain in that method, then collects every non-constructor
+`CALLS` edge made inside the chain. `LongConditionalAntiPattern` flags the
+chain when all hold:
 
 1. The chain has at least `MIN_BRANCHES` (4) branches, counting the final
    `else`.
-2. At least `MIN_DISTINCT_BRANCHES` (3) branches call different methods.
-   Calls inside the `if (...)` conditions don't count.
-3. At least `MIN_COMPLEXITY_SHARE` (half) of the method's cyclomatic
-   complexity comes from inside the chain.
+2. At least `MIN_DISTINCT_BRANCHES` (3) branches call different sets of
+   methods. Calls inside the `if (...)` conditions and constructor calls
+   don't count, and a branch that calls nothing isn't counted.
+3. At least `MIN_COMPLEXITY_SHARE` (half) of the method's decision points
+   (its cyclomatic complexity minus one) are inside the chain.
 
 A branch includes everything nested inside it, so a chain nested inside
 another `if` is only detected through the chain that contains it.
@@ -316,29 +314,24 @@ Use Singleton as your template and compare against it at each step. The
 `add-pattern` agent skill (`.agents/skills/add-pattern/`) walks through the
 same steps.
 
-1. **JSON.** Add the pattern's metadata (`patternName`, `patternType`,
-
-   `description`, `learningInfo`) and `candidateTopologies` to
-     `clean-architecture-visualizer/src/database/patterns.json`. The key is the
-     pattern ID. Add `"simplifiedView": "circle"` to collapse its instances in
-     the simplified diagram.
+1. **JSON.** Add an entry to
+   `clean-architecture-visualizer/src/database/patterns.json`. The key is the
+   pattern ID. The entry has a `metadata` object (`patternName`,
+   `patternType`, `description`, `learningInfo`) and `candidateTopologies`.
+   Add `"simplifiedView": "circle"` to `metadata` to collapse its instances
+   in the simplified diagram.
 2. **Enums.** Add its ID, name, and (if new) type to
-
    `src/entity/PatternId.ts`, `PatternName.ts`, and `PatternType.ts`.
 3. **Entity.** Create `src/entity/` + the pattern's class file (for example
-
    `ObserverDesignPattern.ts`). Extend `Pattern`, check the ID, name, and type
-     in the constructor, and implement `candidateVerification`.
+   in the constructor, and implement `candidateVerification`.
 4. **Factory.** Register the class in `patternRegistry` in
-
    `src/entity/CommonPatternFactory.ts`.
 5. **Frontend.** Add `{ id, name }` to `AVAILABLE_PATTERNS` in
-
    `frontend/src/lib/pattern-diagram.ts` so users can choose it.
 6. **Tests.** Test both passes: that the topology finds the right candidates,
-
    and that verification accepts real examples and rejects near misses. Then
-     run the backend tests.
+   run the backend tests.
 
 Keep JSON reading and metadata checks in `PatternsAccess`. Pattern entities
 must not depend on JSON or on `PatternsAccess`.
@@ -351,7 +344,8 @@ The instance's classes disappear, arrows that crossed its boundary re-point to
 the collapsed node, and arrows inside it are dropped.
 
 - **Backend.** `PatternsAccess` validates `simplifiedView` against the
-  `SimplifiedView` enum and copies it onto each `PatternInstance`.
+  `SimplifiedView` enum and keeps it in the pattern's metadata.
+  `CodebaseInfoUML` copies it onto each `PatternInstance`.
   `CodebaseInfoUML.buildSimplifiedDiagram` asks `CommonSimplifiedViewFactory`
   for the matching `SimplifiedInstanceView` (for example `CircleInstanceView`),
   which returns the `UmlClass` that stands in for the instance.
@@ -396,7 +390,8 @@ Shared fixtures: `tests/backend/fixtures/singleton-asg.ts`, `long-conditional-as
 every analysis returns `500`.
 - **The project is parsed on every request.** There's no caching, so large
 projects are slow to analyze each time.
-- **The matcher can be slow.** It tries combinations of nodes, so large  
-topologies on large codebases can take a long time.
+- **The matcher can be slow.** It backtracks. The index narrows every step,
+but sometimes only to all nodes or edges of one `type`, so large topologies
+on large codebases can take a long time.
 - **The whole project is sent.** The response contains the UML for every
 class, not only the ones in a pattern.
