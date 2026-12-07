@@ -5,7 +5,7 @@ and highlights them on a UML class diagram. This ADR records the main design cho
 it and what each one costs. For how the feature works, see the
 [Pattern Analyzer guide](../Pattern-Analyzer.md).
 
-Recorded: 2026-11-23. Revised: 2026-12-06 (decision 8).
+Recorded: 2026-11-23. Revised: 2026-12-06 (decision 8), 2026-12-07 (decision 3).
 
 ## Summary
 
@@ -25,10 +25,8 @@ Recorded: 2026-11-23. Revised: 2026-12-06 (decision 8).
 **Decision.** Detection has two passes:
 
 1. **Candidate identification.** One generic method, `Pattern.candidateIdentification`,
-
    finds every subgraph shaped like the pattern's topology from `patterns.json`.
 2. **Candidate verification.** Each pattern subclass (for example `SingletonDesignPattern`) implements
-
    `candidateVerification` in TypeScript to accept or reject each candidate.
 
 **Why.** The shape ("a class with a field and a method that both refer back to it") is the
@@ -41,7 +39,7 @@ easier to write, read, and debug in code.
 - ✅ The matcher is written and tested once.
 - ✅ Verification can use any TypeScript logic.
 - ❌ Each new pattern needs JSON *and* a new class, plus enum and factory entries.
-- ❌ A rule could go in either pass, so contributors must choose. The guide's rule: the shape  
+- ❌ A rule could go in either pass, so contributors must choose. The guide's rule: the shape
 goes in JSON, everything else goes in code.
 
 ## 2. Pattern data in `patterns.json`, behind `PatternsAccessInterface`
@@ -66,9 +64,11 @@ frontend's `AVAILABLE_PATTERNS`.
 
 ## 3. Our own subgraph matcher and query language
 
-**Decision.** `CodebaseASG` is two plain arrays, one of nodes and one of edges.
-`Pattern.ts` contains a backtracking matcher and a small query language: `bind`,
-`equalsBinding`, `contains`, `excludes`, `oneOf`, several topologies, and `collectMatches`.
+**Decision.** `CodebaseASG` is two plain arrays, one of nodes and one of edges, plus a
+hash index (`CodebaseASGIndex`) built on first use. `Pattern.ts` contains a backtracking
+matcher and a small query language: `bind`, `equalsBinding`, `contains`, `excludes`,
+`oneOf`, several topologies, and `collectMatches`. The matcher always tries the node or
+edge query with the fewest index candidates next.
 
 **Why.** The ASG is small and has a fixed set of node and edge types. A purpose-built
 matcher can be typed against those exact shapes, so `PatternDefinition` gets compile-time
@@ -78,7 +78,8 @@ checks, and it adds no dependency.
 
 - ✅ No external dependency. Easy to step through in a debugger.
 - ✅ Query types come from the ASG node and edge types.
-- ❌ Backtracking can be slow (combinatorial) for large topologies on large projects.
+- ❌ Backtracking can still be slow for large topologies on large projects, mainly when the
+index can narrow a query only by its `type`.
 - ❌ We have to maintain, test, and document the query language ourselves.
 - ❌ It can't express "must not exist" queries or transitive paths ("A eventually calls B").
 
